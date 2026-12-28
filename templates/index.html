@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% from "_pager.html" import pager %}
+{% block title %}Catalog | {{ product_name }}{% endblock %}
+{% block content %}
+<h1>Catalog</h1>
+{% set nb = bin_count() %}{% if nb %}<p class="small" style="margin-top:-6px;"><a href="{{ url_for('recycle.bin_home') }}">Recycle bin ({{ nb }})</a>: deleted records you can restore.</p>{% endif %}
+<p class="muted">{{ stats.species }} record{{ '' if stats.species == 1 else 's' }}{% for ty in types_present %}{{ ': ' if loop.first else ', ' }}<a href="{{ url_for('catalog', kind=ty.key) }}">{{ type_counts[ty.key] }} {{ ty.plural|in_sentence if type_counts[ty.key] != 1 else ty.label|in_sentence }}</a>{% endfor %}.
+  {% if stats.models or stats.images %}{{ stats.models }} 3D models ({{ stats.print_ready }} print-ready), {{ stats.images }} plate images.{% endif %}</p>
+
+{% if ai_available() %}
+<form method="post" action="{{ url_for('ai_search') }}" class="card" style="display:flex;gap:10px;align-items:center;">
+  {{ csrf_field() }}
+  <input type="text" name="query" aria-label="Ask the AI about the catalog" style="flex:1;" placeholder='Ask in plain English, e.g. "plasmids with kanamycin resistance" or "strains not revived in 6 months"'>
+  <button class="btn secondary" type="submit">AI search</button>
+</form>
+{% endif %}
+
+<form method="get" class="card" style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;">
+  <div class="field" style="flex:1;min-width:220px;">
+    <label for="f-q">Search</label>
+    <input id="f-q" type="search" name="q" value="{{ q }}" placeholder="Name, ID, notes..." style="width:100%;">
+  </div>
+  <div class="field">
+    <label for="f-kind">Record type</label>
+    <select id="f-kind" name="kind">
+      <option value="">All types</option>
+      {% for cat_key, cat_label in record_categories %}
+      {% set group = types_present|selectattr('category', 'equalto', cat_key)|list %}
+      {% if group %}
+      <optgroup label="{{ cat_label }}">
+        {% if group|length > 1 %}<option value="cat:{{ cat_key }}" {% if kind == 'cat:' ~ cat_key %}selected{% endif %}>All {{ cat_label|lower }}</option>{% endif %}
+        {% for ty in group %}<option value="{{ ty.key }}" {% if kind == ty.key %}selected{% endif %}>{{ ty.plural }}</option>{% endfor %}
+      </optgroup>
+      {% endif %}
+      {% endfor %}
+    </select>
+  </div>
+  <div class="field">
+    <label for="f-project">Project</label>
+    <select id="f-project" name="project">
+      <option value="">All my projects</option>
+      {% for pr in projects %}<option value="{{ pr.project_id }}" {% if sel_project|string==pr.project_id|string %}selected{% endif %}>{{ pr.name }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="field">
+    <label for="f-data">Data category</label>
+    <select id="f-data" name="data">
+      <option value="">All</option>
+      {% for key, label, hint in data_category_choices %}<option value="{{ key }}" {% if sel_datacat==key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <details style="flex-basis:100%;" {% if sel_category or sel_type or sel_genus or sel_role or sel_gram %}open{% endif %}>
+    <summary style="cursor:pointer;">More filters</summary>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:10px;">
+  <div class="field">
+    <label for="f-category">Project category</label>
+    <select id="f-category" name="category">
+      <option value="">All</option>
+      {% for c in categories %}<option value="{{ c }}" {% if sel_category==c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="field">
+    <label for="f-genus">Genus</label>
+    <select id="f-genus" name="genus">
+      <option value="">All genera</option>
+      {% for g in genera %}
+      <option value="{{ g }}" {% if sel_genus==g %}selected{% endif %}>{{ g }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  {% if microbes_here %}
+  <div class="field">
+    <label for="f-type">Collection type (strains)</label>
+    <select id="f-type" name="type">
+      <option value="">All</option>
+      {% for t in type_choices %}
+      <option value="{{ t }}" {% if sel_type==t %}selected{% endif %}>{{ t }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  {# Brewing role went out with the brewing relevance block in 5.7. The filter stays visible
+     only for a lab whose older records still carry one, so that data is not stranded. #}
+  {% if roles %}
+  <div class="field">
+    <label for="f-role">Brewing role (older records)</label>
+    <select id="f-role" name="role">
+      <option value="">All roles</option>
+      {% for r in roles %}
+      <option value="{{ r }}" {% if sel_role==r %}selected{% endif %}>{{ r }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  {% endif %}
+  <div class="field">
+    <label for="f-gram">Gram stain</label>
+    <select id="f-gram" name="gram">
+      <option value="">All</option>
+      {% for g in gram_choices %}
+      <option value="{{ g }}" {% if sel_gram==g %}selected{% endif %}>{{ g }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  {% endif %}
+    </div>
+  </details>
+  <div class="field"><button class="btn" type="submit">Filter</button></div>
+</form>
+
+{{ pager(pg, 'records') }}
+<form method="get" action="{{ url_for('bulk.bulk_edit') }}" id="bulk-form">
+<p class="small" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+  <button class="btn small secondary" type="submit">Change the ticked records&hellip;</button>
+  <span class="muted">Tick records below to move, re-tag or reschedule them together.</span>
+</p>
+<div class="card" style="padding:0;overflow-x:auto;">
+<table class="stack">
+  <tr><th><input type="checkbox" id="bulk-all" aria-label="Tick every record on this page"></th><th>ID</th><th>Name</th><th>Type</th><th>Details</th><th>Storage</th></tr>
+  {% for r in rows %}
+  {% set o = r.o %}
+  <tr>
+    <td><input type="checkbox" name="cid" value="{{ o.collection_id }}" aria-label="Tick {{ o.collection_id }}"></td>
+    <td class="small muted">{{ o.collection_id }}</td>
+    <td data-label="Name"><a href="{{ url_for('species', cid=o.collection_id) }}">{{ o.full_name }}</a>
+      {% if o.data_category in ('confidential', 'restricted') %}<span class="badge {{ 'b-bad' if o.data_category == 'restricted' else 'b-warn' }}">{{ data_category_labels[o.data_category] }}</span>{% endif %}</td>
+    <td data-label="Type"><span class="badge b-muted">{{ r.type_label }}</span>
+      {% if r.microbe and o.collection_type == 'validation' %}<span class="badge b-warn">validation</span>{% endif %}</td>
+    <td data-label="Details">{{ r.detail }}
+      {% if r.microbe %}{% if o.gram_stain in ('positive', 'negative') %} <span class="badge {{ 'b-good' if o.gram_stain == 'positive' else 'b-warn' }}" title="Gram stain">Gram {{ '+' if o.gram_stain == 'positive' else '-' }}</span>{% endif %}
+      {% if o.model_count %} <span class="small muted">{{ o.model_count }} model{{ 's' if o.model_count != 1 }}</span>{% endif %}{% endif %}</td>
+    <td data-label="Storage" class="small">{{ storage_summary(o) }}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="6" class="muted">No records match these filters.{% if not q and not kind %} <a href="{{ url_for('add_species') }}">Add the first one</a>.{% endif %}</td></tr>
+  {% endfor %}
+</table>
+</div>
+</form>
+<script nonce="{{ csp_nonce() }}">
+  (function () {
+    var all = document.getElementById("bulk-all");
+    if (!all) return;
+    all.addEventListener("change", function () {
+      document.querySelectorAll('#bulk-form input[name="cid"]').forEach(function (b) { b.checked = all.checked; });
+    });
+  })();
+</script>
+{{ pager(pg) }}
+{% endblock %}

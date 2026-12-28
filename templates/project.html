@@ -1,0 +1,361 @@
+{% extends "base.html" %}
+{% block title %}{{ p.name }} | {{ product_name }}{% endblock %}
+{% block content %}
+<p class="small muted" style="margin:0;"><a href="{{ url_for('projects_home') }}">&larr; All projects</a></p>
+<h1>{{ p.name }} <span class="badge {{ 'b-good' if p.status=='active' else 'b-muted' }}">{{ p.status }}</span></h1>
+<p class="muted">{% if p.category %}{{ p.category }} &middot; {% endif %}Owner: {{ owner }} &middot; Your role: {{ role }}
+  &middot; <a href="{{ url_for('catalog', project=p.project_id) }}">{{ records }} record{{ 's' if records != 1 }}</a></p>
+{% if p.description %}<p>{{ p.description }}</p>{% endif %}
+
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
+  {% if role in ('owner', 'editor') %}
+  <a class="btn" href="{{ url_for('add_species', project=p.project_id) }}">Add a record</a>
+  <a class="btn secondary" href="{{ url_for('project_export', project_id=p.project_id) }}">Download records (CSV)</a>
+  {% endif %}
+  {% if role != 'owner' %}
+  <form method="post" action="{{ url_for('project_leave', project_id=p.project_id) }}"
+        data-confirm="Leave this project? You will lose access until you are given the code again.">
+    {{ csrf_field() }}<button class="btn secondary" type="submit">Leave project</button></form>
+  {% endif %}
+</div>
+
+<h2 id="plan">The plan</h2>
+<div class="card">
+  {% set can_write = role in ('owner', 'editor') and p.status != 'archived' %}
+  {% if plan and (plan.aim or plan.question or plan.approach or plan.outputs or plan.starts_on) %}
+    {% if plan.aim %}<p style="margin-top:0;"><b>Aim.</b> {{ plan.aim }}</p>{% endif %}
+    {% if plan.question %}<p><b>The question.</b> {{ plan.question }}</p>{% endif %}
+    {% if plan.approach %}<p><b>Approach.</b><br>{{ plan.approach|replace('\n', '<br>')|safe }}</p>{% endif %}
+    {% if plan.outputs %}<p><b>What should come out of it.</b> {{ plan.outputs }}</p>{% endif %}
+    {% if plan.starts_on or plan.ends_on %}
+    <p class="small muted">{% if plan.starts_on %}Starts {{ plan.starts_on }}{% endif %}
+      {% if plan.ends_on %}{% if plan.starts_on %} &middot; {% endif %}Ends {{ plan.ends_on }}
+      {% if p.status == 'active' and plan.ends_on < today %}<span class="badge b-warn">past the end date</span>{% endif %}{% endif %}</p>
+    {% endif %}
+    <p class="small muted">Written by {{ plan.written_by or 'someone' }}, last changed {{ plan.updated_at[:16] }}.</p>
+  {% else %}
+    <p class="muted" style="margin-top:0;">No plan written yet. Whoever is doing the work sets out what
+      the study is for, what it asks and how it will be done, and the supervisor can read it and
+      comment below.</p>
+  {% endif %}
+
+  {% if can_write %}
+  <details style="margin-top:12px;"{% if not plan %} open{% endif %}>
+    <summary class="small" style="cursor:pointer;color:var(--accent);">{{ 'Change the plan' if plan else 'Write the plan' }}</summary>
+    <form method="post" action="{{ url_for('project_plan_save', project_id=p.project_id) }}" style="margin-top:10px;">
+      {{ csrf_field() }}
+      <div class="field"><label for="pl-aim">Aim</label>
+        <textarea id="pl-aim" name="aim" rows="2" maxlength="1000" placeholder="What the study is for, in a sentence or two">{{ plan.aim if plan else '' }}</textarea></div>
+      <div class="field"><label for="pl-q">The question or hypothesis</label>
+        <textarea id="pl-q" name="question" rows="2" maxlength="1000">{{ plan.question if plan else '' }}</textarea></div>
+      <div class="field"><label for="pl-ap">Approach</label>
+        <textarea id="pl-ap" name="approach" rows="6" maxlength="4000" placeholder="Sampling, methods, controls, how many of each, what gets measured">{{ plan.approach if plan else '' }}</textarea></div>
+      <div class="field"><label for="pl-out">What should come out of it</label>
+        <textarea id="pl-out" name="outputs" rows="2" maxlength="1000" placeholder="A report, a strain set, a sequence submission, a chapter">{{ plan.outputs if plan else '' }}</textarea></div>
+      <div class="field-row">
+        <div class="field"><label for="pl-s">Starts</label>
+          <input id="pl-s" type="text" class="date-input" name="starts_on" value="{{ plan.starts_on if plan else '' }}" placeholder="YYYY-MM-DD"></div>
+        <div class="field"><label for="pl-e">Ends</label>
+          <input id="pl-e" type="text" class="date-input" name="ends_on" value="{{ plan.ends_on if plan else '' }}" placeholder="YYYY-MM-DD"></div>
+      </div>
+      <button class="btn secondary" type="submit">Save the plan</button>
+    </form>
+  </details>
+  {% endif %}
+</div>
+
+<h2>Progress</h2>
+<div class="card">
+  {% set now = progress[0] if progress else none %}
+  {% if now %}
+    <p style="margin-top:0;">
+      {% if now.stage %}<b>{{ now.stage }}</b>{% else %}<span class="muted">No stage set</span>{% endif %}
+      {% if now.percent is not none %} &middot; {{ now.percent }}% done{% endif %}
+      <span class="muted small">&middot; {{ now.entered_at[:16] }}{% if now.entered_by %} by {{ now.entered_by }}{% endif %}</span>
+    </p>
+    {% if now.percent is not none %}
+    <div style="height:9px;border-radius:5px;background:var(--line);overflow:hidden;max-width:420px;"
+         role="img" aria-label="{{ now.percent }} percent done">
+      <i style="display:block;height:100%;width:{{ now.percent }}%;background:var(--accent);border-radius:5px;"></i>
+    </div>
+    {% endif %}
+    {% if now.note %}<p style="margin:10px 0 0;">{{ now.note }}</p>{% endif %}
+  {% else %}
+    <p class="muted" style="margin-top:0;">Nobody has said where this project has got to yet.</p>
+  {% endif %}
+
+  {% if role in ('owner', 'editor') and p.status != 'archived' %}
+  <form method="post" action="{{ url_for('project_progress_add', project_id=p.project_id) }}" style="margin-top:14px;">
+    {{ csrf_field() }}
+    <div class="field-row">
+      <div class="field"><label for="pstage">Stage</label>
+        <select id="pstage" name="stage">
+          <option value="">Not set</option>
+          {% for s in project_stages %}<option value="{{ s }}"{% if now and now.stage == s %} selected{% endif %}>{{ s }}</option>{% endfor %}
+        </select></div>
+      <div class="field"><label for="ppc">Percent done</label>
+        <input id="ppc" type="number" name="percent" min="0" max="100"
+               value="{{ now.percent if now and now.percent is not none else '' }}"></div>
+      <div class="field" style="flex:2;"><label for="pnote">What happened</label>
+        <input id="pnote" type="text" name="note" maxlength="300"
+               placeholder="e.g. 24 isolates streaked, 16S sent for sequencing"></div>
+    </div>
+    <button class="btn secondary" type="submit">Record progress</button>
+    <p class="muted small" style="margin:8px 0 0;">Each update is kept, so the project reads as a diary of
+      what was done and when. Nothing is overwritten.</p>
+  </form>
+  {% endif %}
+
+  {% if progress|length > 1 %}
+  <details style="margin-top:14px;">
+    <summary class="small" style="cursor:pointer;color:var(--accent);">Earlier updates ({{ progress|length - 1 }})</summary>
+    <div class="table-scroll" style="margin-top:8px;">
+    <table class="stack">
+      <tr><th>When</th><th>Stage</th><th>Done</th><th>Note</th><th>By</th></tr>
+      {% for e in progress[1:] %}
+      <tr>
+        <td>{{ e.entered_at[:16] }}</td>
+        <td data-label="Stage">{{ e.stage or '' }}</td>
+        <td data-label="Done">{{ (e.percent ~ '%') if e.percent is not none else '' }}</td>
+        <td data-label="Note">{{ e.note or '' }}</td>
+        <td data-label="By">{{ e.entered_by or '' }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    </div>
+  </details>
+  {% endif %}
+</div>
+
+<h2 id="work">Assignments</h2>
+<div class="card">
+  {% if tasks %}
+  <div class="table-scroll">
+  <table class="stack">
+    <tr><th>What</th><th>Who</th><th>Due</th><th>State</th><th></th></tr>
+    {% for tk in tasks %}
+    <tr id="task-{{ tk.task_id }}">
+      <td>
+        {% if tk.is_milestone %}<span class="badge">milestone</span> {% endif %}
+        <b>{{ tk.title }}</b>
+        {% if tk.detail %}<div class="small muted" style="margin-top:3px;">{{ tk.detail|replace('\n', '<br>')|safe }}</div>{% endif %}
+        {% if tk.set_by %}<div class="small muted" style="margin-top:3px;">Set by {{ tk.set_by }}</div>{% endif %}
+        {% set cs = task_comments.get(tk.task_id, []) %}
+        {% if cs %}
+        <div style="margin-top:8px;border-left:3px solid var(--line);padding-left:10px;">
+          {% for c in cs %}
+          <div class="small" style="margin-bottom:6px;display:flex;gap:10px;align-items:flex-start;">
+            <div style="flex:1;">
+              <b>{{ c.written_by or 'Someone' }}</b> <span class="muted">{{ c.written_at[:16] }}</span><br>
+              {{ c.body|replace('\n', '<br>')|safe }}
+            </div>
+            {% if role == 'owner' or (me and c.user_id == me) %}
+            <form method="post" action="{{ url_for('project_comment_delete', project_id=p.project_id, comment_id=c.comment_id) }}"
+                  data-confirm="Remove this comment?">
+              {{ csrf_field() }}<button class="btn small secondary" type="submit">Remove</button></form>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+        {% if p.status != 'archived' %}
+        <form method="post" action="{{ url_for('project_comment_add', project_id=p.project_id) }}"
+              style="margin-top:8px;display:flex;gap:6px;">
+          {{ csrf_field() }}
+          <input type="hidden" name="task_id" value="{{ tk.task_id }}">
+          <input type="text" name="body" maxlength="4000" style="flex:1;" placeholder="Comment on this"
+                 aria-label="Comment on {{ tk.title }}">
+          <button class="btn small secondary" type="submit">Add</button>
+        </form>
+        {% endif %}
+      </td>
+      <td data-label="Who">{{ tk.who or 'nobody yet' }}</td>
+      <td data-label="Due">{% if tk.due_on %}{{ tk.due_on }}
+        {% if tk.state != 'done' and tk.due_on < today %}<span class="badge b-warn">late</span>{% endif %}
+        {% else %}<span class="muted">none</span>{% endif %}</td>
+      <td data-label="State">
+        {% if p.status != 'archived' and (role == 'owner' or (me and tk.assigned_to == me)) %}
+        <form method="post" action="{{ url_for('project_task_state', project_id=p.project_id, task_id=tk.task_id) }}">
+          {{ csrf_field() }}
+          <select name="state" data-autosubmit aria-label="State of {{ tk.title }}">
+            {% for s in task_states %}<option value="{{ s }}"{% if tk.state == s %} selected{% endif %}>{{ s }}</option>{% endfor %}
+          </select>
+          <noscript><button class="btn small secondary" type="submit">Set</button></noscript>
+        </form>
+        {% else %}{{ tk.state }}{% endif %}
+        {% if tk.state == 'done' and tk.done_at %}<div class="small muted">{{ tk.done_at[:10] }}</div>{% endif %}
+      </td>
+      <td>{% if role == 'owner' and p.status != 'archived' %}
+        <form method="post" action="{{ url_for('project_task_delete', project_id=p.project_id, task_id=tk.task_id) }}"
+              data-confirm="Remove this assignment and its comments?">
+          {{ csrf_field() }}<button class="btn small secondary" type="submit">Remove</button></form>
+      {% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  {% else %}
+  <p class="muted" style="margin-top:0;">Nothing set yet. A supervisor can set work here with a due
+    date and who it is for, and whoever is doing the work can add their own and move it along.</p>
+  {% endif %}
+
+  {% if role in ('owner', 'editor') and p.status != 'archived' %}
+  <details style="margin-top:12px;"{% if not tasks %} open{% endif %}>
+    <summary class="small" style="cursor:pointer;color:var(--accent);">Set an assignment</summary>
+    <form method="post" action="{{ url_for('project_task_add', project_id=p.project_id) }}" style="margin-top:10px;">
+      {{ csrf_field() }}
+      <div class="field-row">
+        <div class="field" style="flex:2;"><label for="tk-t">What needs doing</label>
+          <input id="tk-t" type="text" name="title" maxlength="160" required placeholder="e.g. Streak the 12 dry store isolates for purity"></div>
+        <div class="field"><label for="tk-w">Who for</label>
+          {# Defaults to whoever is filling the form in, because a student adding their own
+             work is the common case and work with nobody's name on it is easy to lose. A
+             supervisor setting work for somebody else changes it, or picks nobody. #}
+          <select id="tk-w" name="assigned_to">
+            {% for u in people %}<option value="{{ u.user_id }}"{% if u.user_id == me %} selected{% endif %}>{{ u.name }}</option>{% endfor %}
+            <option value="">Nobody yet</option>
+          </select></div>
+        <div class="field"><label for="tk-d">Due</label>
+          <input id="tk-d" type="text" class="date-input" name="due_on" placeholder="YYYY-MM-DD"></div>
+      </div>
+      <div class="field"><label for="tk-x">Detail (optional)</label>
+        <textarea id="tk-x" name="detail" rows="3" maxlength="2000"></textarea></div>
+      <label class="small" style="display:block;margin-bottom:10px;">
+        <input type="checkbox" name="is_milestone" value="1"> This one is a milestone</label>
+      <button class="btn secondary" type="submit">Add assignment</button>
+    </form>
+  </details>
+  {% endif %}
+</div>
+
+<h2 id="talk">Comments</h2>
+<div class="card">
+  {% if talk %}
+    {% for c in talk %}
+    <div style="padding:10px 0;{{ 'border-top:1px solid var(--line);' if not loop.first }}">
+      <div style="display:flex;gap:10px;align-items:baseline;">
+        <p class="small muted" style="margin:0 0 4px;flex:1;"><b>{{ c.written_by or 'Someone' }}</b> &middot; {{ c.written_at[:16] }}</p>
+        {% if role == 'owner' or (me and c.user_id == me) %}
+        <form method="post" action="{{ url_for('project_comment_delete', project_id=p.project_id, comment_id=c.comment_id) }}"
+              data-confirm="Remove this comment?">
+          {{ csrf_field() }}<button class="btn small secondary" type="submit">Remove</button></form>
+        {% endif %}
+      </div>
+      <p style="margin:0;">{{ c.body|replace('\n', '<br>')|safe }}</p>
+    </div>
+    {% endfor %}
+  {% else %}
+    <p class="muted" style="margin-top:0;">Nothing said yet. A supervisor's feedback on the plan or the
+      work goes here, and whoever is doing the work can answer.</p>
+  {% endif %}
+  {% if p.status != 'archived' %}
+  <form method="post" action="{{ url_for('project_comment_add', project_id=p.project_id) }}" style="margin-top:12px;">
+    {{ csrf_field() }}
+    <div class="field"><label for="cm-b">Say something</label>
+      <textarea id="cm-b" name="body" rows="3" maxlength="4000" required></textarea></div>
+    <button class="btn secondary" type="submit">Add comment</button>
+  </form>
+  {% endif %}
+</div>
+
+{% if role == 'owner' %}
+<h2>Settings</h2>
+<form method="post" action="{{ url_for('project_edit', project_id=p.project_id) }}" class="card">
+  {{ csrf_field() }}
+  <div class="field-row">
+    <div class="field"><label for="f-name">Name</label><input id="f-name" type="text" name="name" value="{{ p.name }}" maxlength="80" required></div>
+    <div class="field"><label for="f-category">Category</label><input id="f-category" type="text" name="category" value="{{ p.category or '' }}" maxlength="60"></div>
+    <div class="field"><label for="f-status">Status</label>
+      <select id="f-status" name="status">{% for s in statuses %}<option value="{{ s }}" {% if p.status==s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></div>
+  </div>
+  <div class="field"><label for="f-description">Description</label><textarea id="f-description" name="description" maxlength="500" rows="2" style="width:100%;">{{ p.description or '' }}</textarea></div>
+  <button class="btn" type="submit">Save</button>
+</form>
+
+<h2>Who can see this project</h2>
+<div class="card">
+  <p class="muted" style="margin-top:0;">Anyone with the access code can ask to join, and nobody sees a record until you approve them.
+    {% if current_user().role != 'admin' %}Your lab administrator can see every project in the lab.{% endif %}</p>
+  <p>Access code:
+    {% if p.access_code %}<strong style="font-size:18px;letter-spacing:2px;">{{ code_shown }}</strong>{% else %}<em>switched off</em>{% endif %}</p>
+  {% if p.status == 'archived' %}
+  <p class="muted small">Archived projects take no new members. Set the status back to active to share it again.</p>
+  {% else %}
+  <form method="post" action="{{ url_for('project_code', project_id=p.project_id, action='regenerate') }}" style="display:inline;"
+        data-confirm="Create a new code? The old one stops working. People who already have access keep it.">
+    {{ csrf_field() }}<button class="btn secondary small" type="submit">{{ 'New code' if p.access_code else 'Create a code' }}</button></form>
+  {% if p.access_code %}
+  <form method="post" action="{{ url_for('project_code', project_id=p.project_id, action='disable') }}" style="display:inline;">
+    {{ csrf_field() }}<button class="btn secondary small" type="submit">Switch code off</button></form>
+  {% endif %}
+  {% endif %}
+
+  <div class="table-scroll">
+  <table class="stack" style="margin-top:14px;">
+    <tr><th>Person</th><th>Role</th><th>Status</th><th></th></tr>
+    {% for m in members %}
+    <tr>
+      <td>{{ m.name }} <span class="muted small">({{ m.username }})</span></td>
+      <td data-label="Role">{% if m.status == 'active' and m.role != 'owner' %}
+        <form method="post" action="{{ url_for('project_member', project_id=p.project_id, member_id=m.user_id, action='role') }}" style="display:inline;">
+          {{ csrf_field() }}
+          <select name="role" data-autosubmit>
+            {% for r in roles if r != 'owner' %}<option value="{{ r }}" {% if m.role==r %}selected{% endif %}>{{ r }}</option>{% endfor %}
+          </select></form>
+        {% else %}{{ m.role }}{% endif %}</td>
+      <td data-label="Status">{% if m.status == 'pending' %}<span class="badge b-warn">asking for access</span>{% else %}active{% endif %}</td>
+      <td>
+        {% if m.status == 'pending' %}
+        <form method="post" action="{{ url_for('project_member', project_id=p.project_id, member_id=m.user_id, action='approve') }}" style="display:inline;">
+          {{ csrf_field() }}
+          <select name="role"><option value="viewer">viewer</option><option value="editor">editor</option></select>
+          <button class="btn small" type="submit">Approve</button></form>
+        <form method="post" action="{{ url_for('project_member', project_id=p.project_id, member_id=m.user_id, action='decline') }}" style="display:inline;">
+          {{ csrf_field() }}<button class="btn secondary small" type="submit">Decline</button></form>
+        {% elif m.role != 'owner' %}
+        <form method="post" action="{{ url_for('project_member', project_id=p.project_id, member_id=m.user_id, action='remove') }}" style="display:inline;"
+              data-confirm="Remove this person's access?">
+          {{ csrf_field() }}<button class="btn danger small" type="submit">Remove</button></form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  <p class="muted small" style="margin-bottom:0;">Viewers can read records. Editors can also add and change them.</p>
+</div>
+
+<h2>Hand the project to someone else</h2>
+<form method="post" action="{{ url_for('project_transfer', project_id=p.project_id) }}" class="card"
+      data-confirm="Hand this project over? The new owner will manage its members and code.">
+  {{ csrf_field() }}
+  <p class="muted" style="margin-top:0;">For example when a student leaves. The new owner manages members and the
+    access code. {% if current_user().user_id == p.owner_user_id %}You stay on as an editor.{% else %}The previous owner stays on as an editor if their account is still active.{% endif %}</p>
+  <div class="field-row">
+    <div class="field"><label for="f-new-owner">New owner</label>
+      <select id="f-new-owner" name="new_owner" required>
+        <option value="">Choose a person</option>
+        {% for u in candidates %}<option value="{{ u.user_id }}">{{ u.name }} ({{ u.username }})</option>{% endfor %}
+      </select></div>
+  </div>
+  <button class="btn secondary" type="submit">Hand over</button>
+</form>
+
+<h2>Access history</h2>
+<div class="card">
+  {% if history %}
+  <ul class="history">
+    {% for h in history %}
+    <li><span class="muted small">{{ h.at }}</span> {{ h.actor_name or 'Someone' }} {{ h.verb }}{% if h.target_name and h.action not in ('requested', 'left') %} {{ h.target_name }}{% endif %}{% if h.detail %} <span class="muted">({{ h.detail }})</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="muted" style="margin:0;">Nothing recorded yet.</p>{% endif %}
+</div>
+
+{% if not p.is_default %}
+<form method="post" action="{{ url_for('project_delete', project_id=p.project_id) }}"
+      data-confirm="Delete this project? This cannot be undone.">
+  {{ csrf_field() }}<button class="btn danger" type="submit">Delete project (only when it holds no records)</button></form>
+{% endif %}
+{% endif %}
+{% endblock %}

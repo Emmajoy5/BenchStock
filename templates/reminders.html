@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Reminder emails | {{ product_name }}{% endblock %}
+{% block content %}
+<p class="small muted" style="margin:0;"><a href="{{ url_for('admin_home') }}">&larr; Admin</a></p>
+<h1>Reminder emails</h1>
+<p class="muted">Once a week each person with an email address gets a list of the checks that are overdue, due within
+  five days, failed, or have no date to count from, for the records they can change. When a check fails, the
+  project's owners and the lab's administrators are emailed straight away.</p>
+
+{% if not mail_ok %}
+<div class="card" style="border-color:#f0b429;">
+  <strong>Mail is not set up on this server, so nothing is sent.</strong> Whoever runs the server sets SMTP_HOST,
+  SMTP_FROM and PUBLIC_BASE_URL (see .env.example) and runs <span class="mono">python send_reminders.py</span> once a
+  day from cron. Messages wait in the outbox below until then.
+</div>
+{% endif %}
+
+<h2>Settings for this lab</h2>
+<form method="post" class="card" style="display:flex; gap:14px; flex-wrap:wrap; align-items:end;">
+  {{ csrf_field() }}<input type="hidden" name="action" value="settings">
+  <label style="display:flex; gap:6px; align-items:center;"><input type="checkbox" name="on" value="1" {{ 'checked' if lab.reminders_on }}> Send reminder emails</label>
+  <div class="field" style="margin:0;"><label for="r-day">Weekly list on</label>
+    <select id="r-day" name="day">{% for d in days %}<option value="{{ loop.index0 }}" {{ 'selected' if lab.reminder_day == loop.index0 }}>{{ d }}</option>{% endfor %}</select></div>
+  <button class="btn" type="submit">Save</button>
+</form>
+
+<h2>Your list this week ({{ preview|length }})</h2>
+<div class="card">
+  {% if preview %}
+  <table class="stack">
+    <tr><th>Record</th><th>Project</th><th>Check</th><th>Status</th></tr>
+    {% for it in preview %}
+    <tr><td><a href="{{ url_for('species', cid=it.org.collection_id) }}">{{ it.org.collection_id }}</a> {{ it.org.full_name }}</td>
+      <td data-label="Project">{{ it.project }}</td><td data-label="Check">{{ it.check }}</td>
+      <td data-label="Status"><span class="badge {{ it.badge.cls }}">{{ it.badge.label }}</span></td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted" style="margin:0;">Nothing is due for you now.</p>{% endif %}
+  <form method="post" style="margin-top:12px;">{{ csrf_field() }}<input type="hidden" name="action" value="test">
+    <button class="btn secondary small" type="submit">Send me this list now as a test</button></form>
+</div>
+
+<h2>Who gets them</h2>
+<div class="card">
+  <table class="stack small">
+    <tr><th>Account</th><th>Email</th><th>Reminders</th></tr>
+    {% for p in people %}
+    <tr><td>{{ p.full_name or p.username }}</td><td data-label="Email">{{ p.email or 'no address' }}</td>
+      <td data-label="Reminders">{{ 'on' if p.reminder_emails and p.email else 'off' }}</td></tr>
+    {% endfor %}
+  </table>
+  <p class="muted small" style="margin-bottom:0;">People add their address and turn reminders on or off under My account.</p>
+</div>
+
+<h2>Outbox</h2>
+<div class="card">
+  {% if outbox %}
+  <table class="stack small">
+    <tr><th>Queued (UTC)</th><th>To</th><th>Subject</th><th>Status</th></tr>
+    {% for m in outbox %}
+    <tr><td>{{ m.created_at }}</td><td data-label="To">{{ m.to_addr }}</td><td data-label="Subject">{{ m.subject }}</td>
+      <td data-label="Status">{% if m.sent_at %}<span class="badge b-good">sent {{ m.sent_at[5:16] }}</span>
+        {% elif m.attempts >= max_attempts %}<span class="badge b-bad">gave up</span> {{ m.last_error }}
+        {% elif m.attempts %}<span class="badge b-warn">will retry</span> {{ m.last_error }}
+        {% else %}<span class="badge b-muted">waiting</span>{% endif %}</td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted" style="margin:0;">Nothing sent yet.</p>{% endif %}
+</div>
+{% endblock %}

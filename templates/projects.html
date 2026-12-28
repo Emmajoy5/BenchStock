@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Projects | {{ product_name }}{% endblock %}
+{% block content %}
+<h1>Projects</h1>
+<p class="muted" style="max-width:760px;">Every record belongs to one project. People see a project's records only when they have
+  access to it. {% if current_user().role == 'admin' %}As a lab administrator you can open every project in this lab.{% else %}
+  You see the projects you created and the ones you were given access to.{% endif %}</p>
+
+{% if waiting %}
+<div class="card">
+  <strong>Waiting for approval:</strong>
+  {% for w in waiting %}{{ w.name }}{% if not loop.last %}, {% endif %}{% endfor %}.
+  <span class="muted">The project's owner has to approve you before you can see anything in it.</span>
+</div>
+{% endif %}
+
+<form method="get" class="card" style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;">
+  <div class="field"><label for="f-category">Category</label>
+    <select id="f-category" name="category"><option value="">All categories</option>
+      {% for c in categories %}<option value="{{ c }}" {% if sel_category==c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+    </select></div>
+  <div class="field"><label for="f-status">Status</label>
+    <select id="f-status" name="status"><option value="">Any</option>
+      {% for s in statuses %}<option value="{{ s }}" {% if sel_status==s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+    </select></div>
+  <div class="field"><button class="btn" type="submit">Filter</button></div>
+</form>
+
+<div class="card" style="padding:0;overflow-x:auto;">
+<table class="stack">
+  <tr><th>Project</th><th>Category</th><th>Status</th><th>Progress</th><th>Owner</th><th>Your role</th><th>Records</th><th>People</th><th></th></tr>
+  {% for r in rows %}
+  <tr>
+    <td><a href="{{ url_for('project_detail', project_id=r.p.project_id) }}">{{ r.p.name }}</a>
+      {% if r.pending %}<span class="badge b-warn">{{ r.pending }} request{{ 's' if r.pending != 1 }}</span>{% endif %}</td>
+    <td data-label="Category">{{ r.p.category or '' }}</td>
+    <td data-label="Status"><span class="badge {{ 'b-good' if r.p.status=='active' else 'b-muted' }}">{{ r.p.status }}</span></td>
+    <td data-label="Progress">{% if r.latest %}{% if r.latest.stage %}{{ r.latest.stage }}{% endif %}{% if r.latest.percent is not none %}{{ ', ' if r.latest.stage }}{{ r.latest.percent }}%{% endif %}{% else %}<span class="muted">not set</span>{% endif %}</td>
+    <td data-label="Owner">{{ r.owner }}</td>
+    <td data-label="Your role">{{ r.role }}</td>
+    <td data-label="Records"><a href="{{ url_for('catalog', project=r.p.project_id) }}">{{ r.records }}</a></td>
+    <td data-label="People">{{ r.members }}</td>
+    <td></td>
+  </tr>
+  {% else %}
+  <tr><td colspan="8" class="muted">No projects yet. Create one below, or enter an access code someone gave you.</td></tr>
+  {% endfor %}
+</table>
+</div>
+
+<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start;">
+  <form method="post" action="{{ url_for('projects_new') }}" class="card" style="flex:1;min-width:300px;">
+    {{ csrf_field() }}
+    <h2 style="margin-top:0;">New project</h2>
+    <div class="field"><label for="f-name">Name</label><input id="f-name" type="text" name="name" maxlength="80" required style="width:100%;"></div>
+    <div class="field"><label for="f-category-2">Category (your own label, for filtering)</label>
+      <input id="f-category-2" type="text" name="category" maxlength="60" list="cats" style="width:100%;">
+      <datalist id="cats">{% for c in categories %}<option value="{{ c }}">{% endfor %}</datalist></div>
+    <div class="field"><label for="f-description">Description (optional)</label><textarea id="f-description" name="description" maxlength="500" rows="2" style="width:100%;"></textarea></div>
+    <button class="btn" type="submit">Create project</button>
+  </form>
+  <form method="post" action="{{ url_for('projects_join') }}" class="card" style="flex:1;min-width:300px;">
+    {{ csrf_field() }}
+    <h2 style="margin-top:0;">Enter an access code</h2>
+    <p class="muted" style="margin-top:0;">Someone shared a project with you? Enter its 8-character code. The project's owner
+      then has to approve you.</p>
+    <div class="field"><label for="f-code">Access code</label><input id="f-code" type="text" name="code" maxlength="12" required style="width:100%;" autocomplete="off"></div>
+    <button class="btn secondary" type="submit">Ask for access</button>
+  </form>
+</div>
+{% endblock %}

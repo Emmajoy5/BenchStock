@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block title %}{{ seq_label(q.seq_id) }} | {{ product_name }}{% endblock %}
+{% block content %}
+<p class="small muted" style="margin:0;"><a href="{{ url_for('genomics.sequences') }}">&larr; Sequence data</a></p>
+<h1>{{ q.title }} <span class="muted small">{{ seq_label(q.seq_id) }}</span></h1>
+<p class="muted">{{ seq_type_labels.get(q.seq_type, q.seq_type) }}{% if q.target_gene %} ({{ q.target_gene }}){% endif %}{% if q.platform %}, {{ q.platform }}{% endif %}{% if q.run_date %}, sequenced {{ q.run_date }}{% endif %}
+  &middot; Project: <a href="{{ url_for('project_detail', project_id=project.project_id) }}">{{ project.name }}</a>
+  {% if not can_edit %}<span class="badge b-muted">view only</span>{% endif %}</p>
+<p>{% if can_edit %}<a class="btn secondary" href="{{ url_for('genomics.sequence_edit', seq_id=q.seq_id) }}">Edit</a> {% endif %}<a class="btn secondary" href="{{ url_for('history.sequence_history', seq_id=q.seq_id) }}">History</a></p>
+
+<div class="card">
+  <p style="margin-top:0;"><strong>Made from:</strong>
+    {% if org %}<a href="{{ url_for('species', cid=org.collection_id) }}">{{ org.collection_id }}</a> <em>{{ org.full_name }}</em>
+    {% elif hidden_org %}a record in a project you don't have access to
+    {% endif %}
+    {% if q.extract_label %} &middot; extract {{ q.extract_label }}{% endif %}
+    {% if not (org or hidden_org or q.extract_label) %}<span class="muted">not recorded</span>{% endif %}</p>
+  <h2 style="font-size:1.05rem;" id="accessions">Accessions</h2>
+  {% if links %}
+  <div class="table-scroll">
+  <table class="stack">
+    <tr><th>Accession</th><th>At NCBI</th></tr>
+    {% for kind, label, acc, url in links %}{% set c = checks.get(acc) %}
+    <tr>
+      <td>{{ label }}: <a href="{{ url }}" target="_blank" rel="noopener">{{ acc }}</a></td>
+      <td data-label="At NCBI">
+        {% if not c %}<span class="muted small">not looked up</span>
+        {% elif c.found %}<span class="badge b-good">found</span> <span class="small">{{ c.title or '' }}{% if c.organism and c.organism not in (c.title or '') %}, <em>{{ c.organism }}</em>{% endif %}</span>
+          <span class="muted small">(checked {{ c.checked_at }})</span>
+          {% if c.warnings %}<br><span class="badge b-warn">check</span> <span class="small">{{ c.warnings }}</span>{% endif %}
+        {% else %}<span class="badge b-bad">not found</span> <span class="small">NCBI has no public record of it (checked {{ c.checked_at }}). It may not be released yet, or the accession is wrong.</span>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  {% if can_edit and ncbi_on %}
+  <form method="post" action="{{ url_for('genomics.sequence_ncbi_check', seq_id=q.seq_id) }}" style="margin-top:8px;">
+    {{ csrf_field() }}<button class="btn secondary small" type="submit">Look up at NCBI</button>
+    <span class="muted small">Checks each accession exists, and that they agree with each other and with this record.</span>
+  </form>
+  {% elif not ncbi_on %}<p class="muted small" style="margin-bottom:0;">Links open NCBI. Lookups are turned off on this installation.</p>{% endif %}
+  {% else %}<p class="muted" style="margin:0;">No public accessions yet.</p>{% endif %}
+  {% if q.genome_length or q.genome_organism or q.genome_level %}
+  <h2 style="font-size:1.05rem;">Genome</h2>
+  <p style="margin-top:0;">{% if q.genome_organism %}<em>{{ q.genome_organism }}</em>{% if q.genome_strain %} {{ q.genome_strain }}{% endif %}{% if q.genome_taxid %} <span class="muted small">(taxonomy ID <a href="https://www.ncbi.nlm.nih.gov/Taxonomy/Browser/wwwtax.cgi?id={{ q.genome_taxid }}" target="_blank" rel="noopener">{{ q.genome_taxid }}</a>)</span>{% endif %}{% endif %}
+    {% if q.genome_level %}&middot; {{ q.genome_level }}{% endif %}
+    {% if q.genome_length %}&middot; {{ '{:,}'.format(q.genome_length) }} bp{% endif %}
+    {% if q.genome_gc is not none %}&middot; GC {{ q.genome_gc }}%{% endif %}
+    {% if q.genome_contigs %}&middot; {{ '{:,}'.format(q.genome_contigs) }} contig{{ '' if q.genome_contigs == 1 else 's' }}{% endif %}
+    {% if q.genome_n50 %}&middot; contig N50 {{ '{:,}'.format(q.genome_n50) }} bp{% endif %}</p>
+  {% if org and q.genome_taxid and not org.ncbi_taxonomy_id and can_edit %}
+  <form method="post" action="{{ url_for('genomics.sequence_copy_taxonomy', seq_id=q.seq_id) }}">
+    {{ csrf_field() }}<input type="hidden" name="cid" value="{{ org.collection_id }}">
+    <button class="btn secondary small" type="submit">Add taxonomy ID {{ q.genome_taxid }} to {{ org.collection_id }}</button>
+  </form>
+  {% elif org and q.genome_taxid and org.ncbi_taxonomy_id and org.ncbi_taxonomy_id|string != q.genome_taxid|string %}
+  <p class="small"><span class="badge b-warn">check</span> {{ org.collection_id }} has taxonomy ID {{ org.ncbi_taxonomy_id }}, but this genome is {{ q.genome_taxid }}.</p>
+  {% endif %}
+  {% endif %}
+  {% if q.notes %}<p>{{ q.notes }}</p>{% endif %}
+</div>
+
+<h2 id="files">Data files</h2>
+<div class="card">
+  <p class="muted" style="margin-top:0;">An assembly, an annotation or a reference sequence can be
+    uploaded and kept here, up to {{ seq_upload_max_mb }} MB. Raw reads are too large for that, so
+    those are recorded as a path and a checksum pointing at wherever the lab keeps them. Either way
+    the checksum lets a copy be checked later.</p>
+  {% if files %}
+  <div class="table-scroll">
+  <table class="stack">
+    <tr><th>File</th><th>Kind</th><th>Checksum</th><th>Size</th>{% if can_edit %}<th></th>{% endif %}</tr>
+    {% for f in files %}
+    <tr>
+      <td>{% if f.stored_path %}<a href="{{ url_for('genomics.sequence_file_download', seq_id=q.seq_id, file_id=f.file_id) }}">{{ f.filename }}</a>
+          <span class="badge b-good">kept here</span>{% else %}<code style="word-break:break-all;">{{ f.path }}</code>{% endif %}</td>
+      <td data-label="Kind">{{ file_kind_labels.get(f.kind, f.kind) }}</td>
+      <td data-label="{{ f.checksum_type|upper }}"><code class="small" style="word-break:break-all;">{{ f.checksum }}</code></td>
+      <td data-label="Size">{{ '{:,}'.format(f.size_bytes) ~ ' bytes' if f.size_bytes is not none else '' }}</td>
+      {% if can_edit %}<td><form method="post" action="{{ url_for('genomics.sequence_file_delete', seq_id=q.seq_id, file_id=f.file_id) }}">
+        {{ csrf_field() }}<button class="btn secondary small" type="submit">Remove</button></form></td>{% endif %}
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  {% else %}<p class="muted">No files listed.</p>{% endif %}
+  {% if can_edit %}
+  <h3 style="margin-bottom:6px;">Upload a file</h3>
+  <form method="post" action="{{ url_for('genomics.sequence_file_upload', seq_id=q.seq_id) }}"
+        enctype="multipart/form-data" style="margin-top:4px;">
+    {{ csrf_field() }}
+    <div class="field-row">
+      <div class="field" style="flex:2;"><label for="upfile">File</label>
+        <input id="upfile" type="file" name="file" required
+               accept=".fasta,.fa,.fna,.ffn,.faa,.fas,.gb,.gbk,.gbff,.gff,.gff3,.embl,.txt,.tsv,.csv,.gz"></div>
+      <div class="field"><label for="upkind">Kind</label>
+        <select id="upkind" name="kind">
+          {% for k, label in file_kinds if k in seq_upload_kinds %}<option value="{{ k }}">{{ label }}</option>{% endfor %}
+        </select></div>
+    </div>
+    <p class="muted small">FASTA, GenBank, EMBL, GFF, or a plain text or table file, on its own or
+      gzipped. The SHA-256 is worked out on upload, so there is nothing to type.</p>
+    <button class="btn secondary" type="submit">Upload file</button>
+  </form>
+
+  <h3 style="margin:18px 0 6px;">Or point at a file kept elsewhere</h3>
+  <form method="post" action="{{ url_for('genomics.sequence_file_add', seq_id=q.seq_id) }}" style="margin-top:4px;">
+    {{ csrf_field() }}
+    <div class="field-row">
+      <div class="field" style="flex:2;"><label for="path">Path</label>
+        <input id="path" type="text" name="path" required style="width:100%;" placeholder="/data/seq/run42/sample7_R1.fastq.gz"></div>
+      <div class="field"><label for="kind">Kind</label>
+        <select id="kind" name="kind">{% for k, label in file_kinds %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label for="checksum_type">Checksum type</label>
+        <select id="checksum_type" name="checksum_type"><option value="sha256">SHA-256</option><option value="md5">MD5</option></select></div>
+      <div class="field" style="flex:2;"><label for="checksum">Checksum</label>
+        <input id="checksum" type="text" name="checksum" required autocomplete="off" style="width:100%;"></div>
+      <div class="field"><label for="size_bytes">Size in bytes (optional)</label>
+        <input id="size_bytes" type="text" name="size_bytes" inputmode="numeric"></div>
+    </div>
+    <p class="muted small">Get the checksum with <code>sha256sum FILE</code> (Linux), <code>shasum -a 256 FILE</code> (macOS),
+      <code>certutil -hashfile FILE SHA256</code> (Windows), or <code>python verify_sequence_files.py hash FILE</code>.</p>
+    <button class="btn secondary" type="submit">Add file</button>
+  </form>
+  {% endif %}
+</div>
+
+{% if can_edit %}
+<form method="post" action="{{ url_for('genomics.sequence_delete', seq_id=q.seq_id) }}" style="margin-top:18px;"
+      data-confirm="Delete this sequence record? The data files are not touched.">
+  {{ csrf_field() }}<button class="btn secondary small" type="submit">Delete record</button>
+</form>
+{% endif %}
+{% endblock %}

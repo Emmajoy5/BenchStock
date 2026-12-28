@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "_pager.html" import pager %}
+{% block title %}Print labels | {{ product_name }}{% endblock %}
+{% block content %}
+<h1>Print labels</h1>
+<p class="muted">Pick the records to label. Each label carries a QR code that opens the record's page,
+  its ID, name, accession numbers and storage position.</p>
+<form method="get" class="card field-row">
+  <div class="field"><label for="lq">Find</label><input id="lq" type="text" name="q" value="{{ q }}" placeholder="ID, name or box"></div>
+  {% if flt_freezer %}<input type="hidden" name="freezer" value="{{ flt_freezer }}">{% endif %}
+  {% if flt_box %}<input type="hidden" name="box" value="{{ flt_box }}">{% endif %}
+  <div class="field"><button class="btn secondary" type="submit">Find</button></div>
+</form>
+{{ pager(pg) }}
+<form method="get" action="{{ url_for('print_labels') }}" class="card">
+  <div style="display:flex; gap:10px; align-items:end; flex-wrap:wrap; margin-bottom:12px;">
+    <div class="field" style="margin-bottom:0;"><label for="f-size">Label size</label>
+      <select id="f-size" name="size">
+        <option value="small">Small (50 x 25 mm, tube / vial)</option>
+        <option value="standard" selected>Standard (70 x 37 mm)</option>
+        <option value="large">Large (100 x 50 mm, box / bag)</option>
+      </select></div>
+    <button class="btn" type="submit">Open print sheet</button>
+    <button class="btn secondary" type="button" id="toggle-all">Select / clear all</button>
+  </div>
+  <table>
+    <thead><tr><th></th><th>ID</th><th>Strain</th><th>Storage</th></tr></thead>
+    <tbody>
+      {% for o in orgs %}
+      <tr>
+        <td><input type="checkbox" name="cid" value="{{ o.collection_id }}" aria-label="Label {{ o.collection_id }}" {{ 'checked' if flt_freezer or flt_box else '' }}></td>
+        <td>{{ o.collection_id }}</td><td>{{ o.full_name }}</td><td class="muted">{{ storage_summary(o) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</form>
+<script nonce="{{ csp_nonce() }}">
+document.getElementById('toggle-all').addEventListener('click', function () {
+  var boxes = document.querySelectorAll('input[name=cid]');
+  var any = Array.prototype.some.call(boxes, function (b) { return !b.checked; });
+  boxes.forEach(function (b) { b.checked = any; });
+});
+</script>
+{% endblock %}

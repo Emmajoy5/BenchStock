@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Record types | {{ product_name }}{% endblock %}
+{% block content %}
+<p class="small muted" style="margin:0;"><a href="{{ url_for('admin_home') }}">&larr; Admin</a></p>
+<h1>Record types</h1>
+<p class="muted">The kinds of stock people can add in this lab. Hide the ones your lab does not keep, so the Add record page stays short. Records of a hidden type still open and can be edited. Add your own type when nothing here fits, for example antibodies, enzymes or tissue blocks.</p>
+
+{% for cat_key, cat_label in categories %}
+{% set group = types|selectattr('category', 'equalto', cat_key)|list %}
+{% if group %}
+<h2>{{ cat_label }}</h2>
+<div class="card" style="padding:0;">
+<div class="table-scroll">
+<table class="stack">
+  <tr><th>Type</th><th>ID looks like</th><th>Fields</th><th>Records</th><th></th></tr>
+  {% for t in group %}
+  <tr id="type-{{ t.key }}">
+    <td><strong>{{ t.label }}</strong>{% if t.custom %} <span class="badge b-muted">your lab's</span>{% endif %}{% if t.hidden %} <span class="badge b-warn">hidden</span>{% endif %}
+      {% if t.description %}<div class="small muted">{{ t.description }}</div>{% endif %}
+      {% if t.schedule %}<div class="small muted">{{ t.schedule[0] }}{% if t.schedule[1] %} every {{ t.schedule[1] }} days by default{% endif %}</div>{% endif %}</td>
+    <td data-label="ID" class="small mono">{% if t.naming == 'organism' %}{{ id_prefix }}-GENSPE-001{% else %}{{ id_prefix }}-{{ t.code }}-0001{% endif %}</td>
+    <td data-label="Fields" class="small">{{ t.fields|map(attribute='label')|join(', ') or 'none' }}
+      {% if t.custom %}
+      <details><summary>Add fields</summary>
+        <form method="post" action="{{ url_for('admin_record_type_fields', key=t.key) }}">
+          {{ csrf_field() }}
+          <label for="f-more-{{ t.key }}" class="small">One field per line, as described below</label>
+          <textarea id="f-more-{{ t.key }}" name="fields" rows="3" class="mono"></textarea>
+          <button class="btn small secondary" type="submit">Add</button>
+        </form>
+      </details>
+      {% endif %}</td>
+    <td data-label="Records">{{ counts.get(t.key, 0) }}</td>
+    <td>
+      <form method="post" action="{{ url_for('admin_record_type_toggle', key=t.key) }}" style="display:inline;">
+        {{ csrf_field() }}<button class="btn small secondary" type="submit">{{ 'Show' if t.hidden else 'Hide' }}</button></form>
+      {% if t.custom and not counts.get(t.key) %}
+      <form method="post" action="{{ url_for('admin_record_type_delete', key=t.key) }}" style="display:inline;" data-confirm="Delete this record type?">
+        {{ csrf_field() }}<button class="btn small danger" type="submit">Delete</button></form>
+      {% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+</div>
+</div>
+{% endif %}
+{% endfor %}
+
+<h2 id="new">Add a record type</h2>
+<form method="post" action="{{ url_for('admin_record_type_add') }}" class="card">
+  {{ csrf_field() }}
+  <div class="field-row">
+    <div class="field"><label for="f-label">Name *</label><input id="f-label" type="text" name="label" required maxlength="60" value="{{ form.get('label', '') }}" placeholder="e.g. Antibody"></div>
+    <div class="field"><label for="f-code">ID code *</label><input id="f-code" type="text" name="code" required maxlength="5" value="{{ form.get('code', '') }}" placeholder="e.g. ANT">
+      <p class="muted small" style="margin:4px 0 0;">2 to 5 letters. Records get IDs like {{ id_prefix }}-ANT-0001.</p></div>
+    <div class="field"><label for="f-category">Group</label>
+      <select id="f-category" name="category">{% for k, l in categories %}<option value="{{ k }}" {% if form.get('category', 'other') == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="f-naming">Named by</label>
+      <select id="f-naming" name="naming">
+        <option value="name" {% if form.get('naming') != 'organism' %}selected{% endif %}>A name</option>
+        <option value="organism" {% if form.get('naming') == 'organism' %}selected{% endif %}>Genus and species</option>
+      </select></div>
+  </div>
+  <div class="field"><label for="f-description">Description</label><input id="f-description" type="text" name="description" maxlength="300" value="{{ form.get('description', '') }}" style="width:100%;"></div>
+  <div class="field-row">
+    <div class="field"><label for="f-schedule-label">Regular check (optional)</label><input id="f-schedule-label" type="text" name="schedule_label" maxlength="40" value="{{ form.get('schedule_label', '') }}" placeholder="e.g. Titre check"></div>
+    <div class="field"><label for="f-schedule-days">Every (days)</label><input id="f-schedule-days" type="number" min="1" name="schedule_days" value="{{ form.get('schedule_days', '') }}"></div>
+  </div>
+  <div class="field"><label for="f-fields">Fields, one per line</label>
+    <textarea id="f-fields" name="fields" rows="6" class="mono" placeholder="Host species | choice | required | Mouse; Rabbit; Goat; Rat
+Clone
+Target
+Dilution for western blot
+Received on | date">{{ form.get('fields', '') }}</textarea>
+    <p class="muted small" style="margin:4px 0 0;">Write the field name, then optionally its kind, "required", and for a choice the options separated by semicolons, with | between the parts.
+      Kinds: {% for k, l in field_kinds %}<span class="mono">{{ k }}</span> ({{ l|lower }}){{ ', ' if not loop.last else '.' }}{% endfor %}
+      Name, storage, project, notes, source and links are on every record already.</p>
+  </div>
+  <button class="btn" type="submit">Add record type</button>
+</form>
+{% endblock %}

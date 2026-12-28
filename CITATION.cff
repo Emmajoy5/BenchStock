@@ -1,0 +1,42 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "BenchStock: an open, self-hosted stock, sample and project manager for research laboratories"
+version: 5.8.0
+date-released: 2026-12-28
+license: MIT
+authors:
+  - family-names: Fajoyegbe
+    given-names: Emmanuel
+    email: fajoyemma@gmail.com
+    affiliation: "Osun State University, Osogbo, Nigeria; Beavertown Brewery, London, United Kingdom"
+    orcid: "https://orcid.org/0000-0002-6089-0100"
+repository-code: "https://github.com/Emmajoy5/BenchStock"
+url: "https://emmajoy5.github.io/BenchStock/"
+abstract: >-
+  BenchStock keeps a laboratory's working stocks in one place that the
+  laboratory runs itself: microbial strains, plant lines, insect stocks, cell
+  lines, plasmids, primers, extracts and samples. Each record carries a
+  storage unit of fifteen kinds, from a freezer to liquid nitrogen, a growth
+  room, a herbarium press or preservation in formalin or ethanol, in a named
+  lab and room, down to the box and position, with aliquots, printed labels a
+  phone reads, and box checks against what is physically in a box. Sequencing
+  records validate accessions, keep checksummed references to data held
+  elsewhere and hold an assembly directly. A project carries its plan, its
+  progress, the assignments a supervisor sets and the comments between them.
+  Records stay in one file on the laboratory's own computer.
+keywords:
+  - laboratory information management
+  - sample management
+  - biobanking informatics
+  - specimen provenance
+  - culture collection
+  - research data management
+  - molecular biology
+  - freezer inventory
+  - plasmids
+  - open source
+# identifiers:                 # added after the first Zenodo release
+#   - type: doi
+#     value: 10.5281/zenodo.XXXXXXX
+#     description: "Concept DOI: always resolves to the latest version"

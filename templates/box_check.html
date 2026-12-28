@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Box check | {{ product_name }}{% endblock %}
+{% block content %}
+{% set place = [chk.freezer, chk.rack, chk.box]|select|join(' / ') %}
+<p class="small muted" style="margin:0;"><a href="{{ url_for('scan.check_home') }}">&larr; Check a box</a></p>
+<h1>Box check: {{ place }}</h1>
+<p class="muted">Started {{ chk.started_at }} by {{ chk.started_by }}.{% if chk.finished_at %} <strong>Finished {{ chk.finished_at }}.</strong>{% endif %}
+  {{ found|length }} of {{ expected|length }} found.</p>
+
+{% if message %}<div class="flash" {% if message[0] == 'warn' %}style="background:#fff7ed; border-color:#b45309; color:#7c2d12;"{% endif %} role="status">{{ message[1] }}</div>{% endif %}
+
+{% if not chk.finished_at %}
+<div class="grid2">
+  <form method="post" class="card" autocomplete="off">
+    {{ csrf_field() }}
+    <label for="b-code">Scan or type the next label</label>
+    <input id="b-code" name="code" autofocus style="width:100%; font-size:18px;" autocapitalize="characters">
+    <button class="btn" type="submit" style="margin-top:10px;">Add</button>
+  </form>
+  <form method="post" enctype="multipart/form-data" class="card">
+    {{ csrf_field() }}
+    <label for="b-photo">Or a photo of the label</label>
+    <input id="b-photo" name="photo" type="file" accept="image/*" capture="environment" data-autosubmit>
+    <button class="btn secondary" type="submit" style="margin-top:10px;">Read the photo</button>
+  </form>
+</div>
+{% endif %}
+
+{% if elsewhere %}
+<h2>Here, but recorded somewhere else ({{ elsewhere|length }})</h2>
+<div class="card" style="border-color:#b45309;">
+  <table class="stack">
+    <tr><th>Label</th><th>Recorded at</th></tr>
+    {% for e in elsewhere %}<tr><td>{{ e.code }} <span class="muted small">{{ e.name }}</span></td><td data-label="Recorded at">{{ e.recorded }}</td></tr>{% endfor %}
+  </table>
+  <p class="small" style="margin-bottom:0;">Move each one back, or correct its record so it says this box.</p>
+</div>
+{% endif %}
+
+<h2>In this box ({{ expected|length }})</h2>
+<div class="card">
+  {% if expected %}
+  <table class="stack">
+    <tr><th>Position</th><th>Label</th><th>Found</th></tr>
+    {% for e in expected %}
+    <tr><td>{{ e.position or 'n/a' }}</td>
+      <td data-label="Label"><a href="{{ url_for('species', cid=e.cid) }}">{{ e.code }}</a> <span class="muted small">{{ e.name }}</span></td>
+      <td data-label="Found">{% if e.code in found %}<span class="badge b-good">found</span>
+        {% elif e.status == 'out' %}<span class="badge b-muted">out with {{ e.out_by }}</span>
+        {% else %}<span class="badge {{ 'b-bad' if chk.finished_at else 'b-warn' }}">{{ 'not found' if chk.finished_at else 'not yet' }}</span>{% endif %}</td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted" style="margin:0;">Nothing is recorded in this box.</p>{% endif %}
+</div>
+
+{% if unknown %}<p class="small muted">Not recognised: {{ unknown|join(', ') }}</p>{% endif %}
+
+{% if not chk.finished_at %}
+<form method="post" action="{{ url_for('scan.check_finish', check_id=chk.check_id) }}">
+  {{ csrf_field() }}
+  <button class="btn" type="submit">Finish the check</button>
+  <span class="muted small">{{ missing|rejectattr('status', 'equalto', 'out')|list|length }} not found yet. Finishing records them as not found.</span>
+</form>
+{% endif %}
+<script src="{{ url_for('static', filename='scan.js') }}"></script>
+{% endblock %}

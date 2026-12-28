@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Change several records | {{ product_name }}{% endblock %}
+{% block content %}
+<p class="small muted" style="margin:0;"><a href="{{ url_for('catalog') }}">&larr; Catalog</a></p>
+<h1>Change {{ cids|length }} record{{ '' if cids|length == 1 else 's' }}</h1>
+<p class="muted">Choose what to change, check the preview, then apply. Each record gets its own entry in its history.</p>
+
+<form method="post" class="card">
+  {{ csrf_field() }}
+  {% for c in cids %}<input type="hidden" name="cid" value="{{ c }}">{% endfor %}
+  <div class="field-row">
+    <div class="field"><label for="b-action">Change</label>
+      <select id="b-action" name="action" required>
+        <option value="">Choose&hellip;</option>
+        {% for k, v in actions.items() %}<option value="{{ k }}" {{ 'selected' if k == action }}>{{ v }}</option>{% endfor %}
+      </select></div>
+    <div class="field"><label for="b-project">Project (for a move)</label>
+      <select id="b-project" name="project_id"><option value=""></option>
+        {% for p in projects %}<option value="{{ p.project_id }}" {{ 'selected' if f.get('project_id') == p.project_id|string }}>{{ p.name }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="b-cat">Data category</label>
+      <select id="b-cat" name="data_category"><option value=""></option>
+        {% for k, v in categories.items() %}<option value="{{ k }}" {{ 'selected' if f.get('data_category') == k }}>{{ v }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="b-days">Check every (days; empty for none)</label><input id="b-days" name="days" type="number" min="1" max="3650" value="{{ f.get('days', '') }}"></div>
+    <div class="field"><label for="b-tag">Tag</label><input id="b-tag" name="tag" value="{{ f.get('tag', '') }}"></div>
+  </div>
+  {% if storage_defined %}
+  {% set st = storage_choices() %}
+  <div class="field"><label for="b-box">Box (for a move; each record keeps its position)</label>
+    <select id="b-box" name="storage_box_id"><option value=""></option>
+      {% for b in st.boxes %}<option value="{{ b.box_id }}" {{ 'selected' if f.get('storage_box_id') == b.box_id|string }}>{{ b.label }} ({{ b.rows }} &times; {{ b.cols }})</option>{% endfor %}</select></div>
+  {% else %}
+  <div class="field-row">
+    <div class="field"><label for="b-fz">Storage unit (for a move)</label><input id="b-fz" name="storage_freezer" value="{{ f.get('storage_freezer', '') }}"></div>
+    <div class="field"><label for="b-rk">Rack</label><input id="b-rk" name="storage_rack" value="{{ f.get('storage_rack', '') }}"></div>
+    <div class="field"><label for="b-bx">Box</label><input id="b-bx" name="storage_box" value="{{ f.get('storage_box', '') }}"></div>
+  </div>
+  {% endif %}
+  <button class="btn secondary" type="submit">Preview</button>
+  {% if ready %}<button class="btn" type="submit" name="confirm" value="1">Apply to {{ plan|selectattr('1', 'none')|list|length }} record(s)</button>{% endif %}
+</form>
+
+{% if plan %}
+<h2>Preview</h2>
+<div class="card">
+  <table class="stack">
+    <tr><th>Record</th><th>Now</th><th>Change</th></tr>
+    {% for data, problem, what in plan %}{% set o = data.org %}
+    <tr><td><a href="{{ url_for('species', cid=o.collection_id) }}">{{ o.collection_id }}</a> {{ o.full_name }}</td>
+      <td data-label="Now" class="small">{{ data.project.name if data.project else '' }}{% if storage_summary(o) %}<br>{{ storage_summary(o) }}{% endif %}</td>
+      <td data-label="Change">{% if problem %}<span class="badge b-warn">skipped</span> {{ problem }}{% else %}{{ what }}{% endif %}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+{% endblock %}

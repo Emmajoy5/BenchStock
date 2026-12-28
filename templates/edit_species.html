@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% block title %}Edit {{ org.full_name }} | {{ product_name }}{% endblock %}
+{% from "_record_fields.html" import record_fields %}
+{% from "_storage_inputs.html" import storage_inputs %}
+{% block content %}
+<p class="small muted" style="margin:0;">{{ cid }} &middot; {{ rtype.label }}</p>
+<h1>Edit {{ org.full_name }}</h1>
+{% if conflict is not none %}
+<div class="card conflict" role="alert" style="border-color:#dc2626;">
+  <h2 style="margin-top:0;">Not saved: someone else changed this record while you were editing it</h2>
+  {% if conflict %}
+  <p>These are their changes. The form below still shows <strong>your</strong> values. Check each field listed,
+    then press Save again to keep your version, or Cancel to keep theirs.</p>
+  {% from "_history_list.html" import history_list %}
+  {{ history_list(conflict) }}
+  {% else %}
+  <p>It was changed in a way that has no history entry (for example by an older version of the app). Check the form,
+    then press Save again to keep your version, or Cancel to keep the record as it is now.</p>
+  {% endif %}
+</div>
+{% endif %}
+<form method="post" class="card" enctype="multipart/form-data">
+  {{ csrf_field() }}
+  <input type="hidden" name="_version" value="{{ record_version }}">
+  <input type="hidden" name="_opened" value="{{ opened_at }}">
+  <h2 style="margin-top:0;">{{ 'Taxonomy & collection' if rtype.naming == 'organism' else 'Name and project' }}</h2>
+  <div class="field-row">
+    <div class="field">
+      <label for="f-project-id">Project</label>
+      <select id="f-project-id" name="project_id">
+        {% for pr in projects %}<option value="{{ pr.project_id }}" {% if org.project_id == pr.project_id %}selected{% endif %}>{{ pr.name }}</option>{% endfor %}
+      </select>
+    </div>
+    {% if rtype.naming == 'organism' %}
+    <div class="field"><label for="f-strain">{{ rtype.strain_label or 'Strain' }}</label><input id="f-strain" type="text" name="strain" value="{{ org.strain or '' }}"></div>
+    <div class="field"><label for="f-full-name">Full display name</label><input id="f-full-name" type="text" name="full_name" value="{{ org.full_name }}"></div>
+    <div class="field"><label for="f-ncbi">NCBI taxonomy ID</label><input id="f-ncbi" type="text" name="ncbi" value="{{ org.ncbi_taxonomy_id or '' }}"></div>
+    {% else %}
+    <div class="field"><label for="f-name">Name *</label><input id="f-name" type="text" name="name" required maxlength="200" value="{{ form.get('name') if form else org.full_name }}"></div>
+    {% endif %}
+    {% if rtype.microbe_tools %}
+    <div class="field">
+      <label for="f-collection-type">Collection type</label>
+      <select id="f-collection-type" name="collection_type">
+        {% for t in type_choices %}<option value="{{ t }}" {% if org.collection_type==t %}selected{% endif %}>{{ t }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="f-target-status">Target status</label>
+      <select id="f-target-status" name="target_status">
+        {% for s in ['initial','candidate','curated','retired'] %}
+        <option value="{{ s }}" {% if org.target_status==s %}selected{% endif %}>{{ s }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    {% else %}
+    <input type="hidden" name="target_status" value="{{ org.target_status }}">
+    {% endif %}
+    <div class="field"><label for="f-added-by">Added by</label><input id="f-added-by" type="text" name="added_by" value="{{ org.added_by or '' }}"></div>
+  </div>
+  <div class="field"><label for="f-notes">Notes</label><textarea id="f-notes" name="notes" rows="3">{{ org.notes or '' }}</textarea></div>
+
+  {% if rtype.fields %}
+  <h2>{{ rtype.label }} details</h2>
+  {{ record_fields(rtype, values=values, form=form) }}
+  {% endif %}
+
+  {% if rtype.microbe_tools %}
+  <h2>Lab metadata</h2>
+  <div class="field-row">
+    <div class="field">
+      <label for="f-gram-stain">Gram stain</label>
+      <select id="f-gram-stain" name="gram_stain">
+        <option value="">Select</option>
+        {% for g in gram_choices %}<option value="{{ g }}" {% if org.gram_stain==g %}selected{% endif %}>{{ g }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field"><label for="f-gram-image">New micrograph (optional)</label><input id="f-gram-image" type="file" name="gram_image" accept="image/*">
+      <p class="small muted" style="margin:4px 0 0;">A new dated history entry is only added when you attach a file here. Changing the dropdown alone just updates the current result.</p>
+    </div>
+    <div class="field"><label for="f-gram-stain-date">Stain date</label><input id="f-gram-stain-date" type="text" class="date-input" name="gram_stain_date" value="{{ today if today else '' }}"></div>
+    <div class="field"><label for="f-gram-stain-time">Stain time</label><input id="f-gram-stain-time" type="time" name="gram_stain_time"></div>
+    <div class="field"><label for="f-gram-stained-by">Stained by</label><input id="f-gram-stained-by" type="text" name="gram_stained_by" placeholder="Your name"></div>
+    <div class="field"><label for="f-media">Media</label><input id="f-media" type="text" name="media" value="{{ org.media or '' }}"></div>
+    <div class="field"><label for="f-oxygen-requirement">Oxygen requirement</label><input id="f-oxygen-requirement" type="text" name="oxygen_requirement" value="{{ org.oxygen_requirement or '' }}"></div>
+    <div class="field"><label for="f-optimal-temp-c">Optimal temp °C</label><input id="f-optimal-temp-c" type="text" name="optimal_temp_c" value="{{ org.optimal_temp_c or '' }}"></div>
+  </div>
+  <div class="field"><label for="f-morphology-notes">Morphology notes</label><textarea id="f-morphology-notes" name="morphology_notes" rows="2">{{ org.morphology_notes or '' }}</textarea></div>
+  {% endif %}
+
+  <h2>Data category and source</h2>
+  <div class="field-row">
+    <div class="field">
+      <label for="f-data-category">Data category</label>
+      <select id="f-data-category" name="data_category">
+        {% for key, label, hint in data_category_choices %}<option value="{{ key }}" {% if (org.data_category or "internal")==key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+      <p class="muted small" style="margin:4px 0 0;">How carefully this record's data must be handled:
+        {% for key, label, hint in data_category_choices %}<strong>{{ label }}</strong>, {{ hint }}{{ '; ' if not loop.last else '.' }}{% endfor %}
+        Who can open the record is set by its project.</p>
+    </div>
+    <div class="field">
+      <label for="sample_source_type">Source</label>
+      <select name="sample_source_type" id="sample_source_type">
+        <option value="">Select</option>
+        {% for key, label in source_choices %}<option value="{{ key }}" {% if org.sample_source_type==key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field" id="sample_source_lab_field" style="display:none;">
+      <label for="f-sample-source-lab-id">Source lab</label>
+      <select id="f-sample-source-lab-id" name="sample_source_lab_id">
+        <option value="">Select a source lab</option>
+        {% for lab in labs %}<option value="{{ lab.lab_id }}" {% if org.sample_source_lab_id==lab.lab_id %}selected{% endif %}>{{ lab.name }}</option>{% endfor %}
+      </select>
+      <p class="muted small" style="margin:4px 0 0;">Not in the list? An admin can add it under Admin &rarr; Source labs.</p>
+    </div>
+    <div class="field" id="sample_source_ref_field" style="display:none;">
+      <label for="f-sample-source-ref">Source details</label>
+      <input id="f-sample-source-ref" type="text" name="sample_source_ref" maxlength="300" value="{{ org.sample_source if org.sample_source_type and org.sample_source_type != 'lab' else '' }}">
+    </div>
+  </div>
+
+  <h2>Storage</h2>
+  {{ storage_inputs(storage_choices(org), form if form else org) }}
+  <div class="field-row">
+    <div class="field"><label for="f-storage-location">Other location notes</label><input id="f-storage-location" type="text" name="storage_location" value="{{ org.storage_location or '' }}" placeholder="Anything that doesn't fit above"></div>
+    <div class="field"><label for="f-storage-format">Format</label><input id="f-storage-format" type="text" name="storage_format" value="{{ org.storage_format or '' }}" ></div>
+    <div class="field"><label for="f-storage-temp-c">Storage temp °C</label><input id="f-storage-temp-c" type="text" name="storage_temp_c" value="{{ org.storage_temp_c or '' }}"></div>
+    <div class="field"><label for="f-date-stored">Date stored</label><input id="f-date-stored" type="text" class="date-input" name="date_stored" value="{{ org.date_stored or '' }}"></div>
+    <div class="field"><label for="f-last-verified-date">Last verified</label><input id="f-last-verified-date" type="text" class="date-input" name="last_verified_date" value="{{ org.last_verified_date or '' }}"></div>
+  </div>
+
+  {% include "_custom_inputs.html" %}
+
+  {% if rtype.microbe_tools %}
+  <h2>Viability monitoring</h2>
+  <div class="field-row">
+    <div class="field">
+      <label for="f-viability-category">Category</label>
+      <select id="f-viability-category" name="viability_category">
+        {% for v in viability_choices %}<option value="{{ v }}" {% if org.viability_category==v %}selected{% endif %}>{{ v }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field"><label for="f-revival-interval-days">Revival interval (days)</label><input id="f-revival-interval-days" type="number" name="revival_interval_days" min="1" value="{{ org.revival_interval_days or '' }}"></div>
+    <div class="field"><label for="f-revival-baseline">Last check before this app</label><input id="f-revival-baseline" type="text" class="date-input" name="revival_baseline_date" value="{{ org.revival_baseline_date or '' }}">
+      <p class="muted small" style="margin:4px 0 0;">Only for a check done before it was logged here. Due dates count from the later of this and the last passing check.</p></div>
+    {% if org.viability_category == 'periodic' %}
+    <div class="field"><label>Current status</label>
+      {% set badge = revival_badge(revival) %}
+      <span class="badge {{ badge.cls }}">{{ badge.label }}</span>
+    </div>
+    {% endif %}
+  </div>
+  {% elif rtype.schedule %}
+  <h2>Maintenance</h2>
+  <div class="field-row">
+    <div class="field"><label for="f-revival-interval-days">{{ rtype.schedule[0] }} every (days)</label><input id="f-revival-interval-days" type="number" name="revival_interval_days" min="1" value="{{ org.revival_interval_days or '' }}"></div>
+    <div class="field"><label for="f-revival-baseline">Last {{ rtype.schedule[0]|lower }} before this app</label><input id="f-revival-baseline" type="text" class="date-input" name="revival_baseline_date" value="{{ org.revival_baseline_date or '' }}">
+      <p class="muted small" style="margin:4px 0 0;">Only for a check done before it was logged here. Due dates count from the later of this and the last passing check.</p></div>
+  </div>
+  {% endif %}
+
+  {# Brewing relevance was removed in 5.7: the tool is not specific to brewing, and a
+     yeast attenuation range meant nothing to a plant or insect collection. Records
+     already holding these values keep them in the database and in the data export. #}
+
+  <button class="btn" type="submit">Save changes</button>
+  <a class="btn secondary" href="{{ url_for('species', cid=cid) }}">Cancel</a>
+</form>
+<script nonce="{{ csp_nonce() }}">
+  var SOURCE_HINTS = {{ source_hints|tojson }};
+  function toggleSampleSource() {
+    var val = document.getElementById('sample_source_type').value;
+    document.getElementById('sample_source_lab_field').style.display = (val === 'lab') ? '' : 'none';
+    document.getElementById('sample_source_ref_field').style.display = (val && val !== 'lab') ? '' : 'none';
+    var ref = document.querySelector('input[name=sample_source_ref]');
+    if (ref) ref.placeholder = SOURCE_HINTS[val] || '';
+  }
+  document.getElementById('sample_source_type').addEventListener('change', toggleSampleSource);
+  toggleSampleSource();
+</script>
+{% endblock %}

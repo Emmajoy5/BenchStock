@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Storage units{{ ': ' ~ freezer if freezer }} | {{ product_name }}{% endblock %}
+{% block content %}
+<style>
+  @media print { header, nav, footer, .no-print, .flash { display:none !important; }
+    .card { border:1px solid #999; break-inside:avoid; } body { font-size:11pt; } }
+</style>
+<div class="no-print">
+  <p class="small muted" style="margin:0;"><a href="{{ url_for('storage_map') }}">&larr; Storage</a></p>
+  <h1>Storage units</h1>
+  <p class="muted">Everything recorded in one freezer, box by box, with the people to contact. Print it before moving
+    stock out of a freezer that has failed, and tick off each box as it goes.</p>
+  <form method="get" class="card" style="display:flex; gap:10px; flex-wrap:wrap; align-items:end;">
+    <div class="field" style="margin:0; min-width:220px;"><label for="fr-f">Storage unit</label>
+      <select id="fr-f" name="freezer" required><option value="">Choose&hellip;</option>
+        {% for f in freezers %}<option {{ 'selected' if f == freezer }}>{{ f }}</option>{% endfor %}</select></div>
+    <button class="btn" type="submit">Show</button>
+    {% if freezer %}<button class="btn secondary" type="button" data-action="print">Print</button>
+    <a class="btn secondary" href="{{ url_for('storage.freezer_report', freezer=freezer, format='csv') }}">Download CSV</a>{% endif %}
+  </form>
+</div>
+{% if freezer %}
+<h2>{{ freezer }}{% if unit and unit.room %} <span class="muted small">({{ unit.room }})</span>{% endif %}</h2>
+<p>{% if rack is not none %}Rack {{ rack or '(none)' }}: {% endif %}{{ total }} tube{{ '' if total == 1 else 's' }} in {{ groups|length }} box{{ '' if groups|length == 1 else 'es' }}{% if rack is not none %}
+  of {{ whole }} in the freezer{% endif %}. Printed {{ printed }}.
+  {% if sensitive %}<strong>{{ sensitive }} confidential or restricted.</strong>{% endif %}</p>
+<p class="muted small">Only records you can see are listed. A lab administrator sees everything.</p>
+{% if contacts %}
+<div class="card">
+  <h3 style="margin-top:0;">People to contact</h3>
+  <table class="stack small">
+    <tr><th>Project owner</th><th>Email</th><th>Tubes</th><th>Projects</th></tr>
+    {% for c in contacts %}<tr><td>{{ c.name }}</td><td data-label="Email">{{ c.email or 'no address' }}</td><td data-label="Tubes">{{ c.n }}</td>
+      <td data-label="Projects">{{ c.projects|sort|join(', ') }}</td></tr>{% endfor %}
+  </table>
+</div>
+{% endif %}
+{% if racks|length > 1 or summary_only or rack is not none %}
+<div class="card">
+  <h3 style="margin-top:0;">Racks</h3>
+  {% if summary_only %}<p class="small" style="margin-top:0;">This freezer holds {{ whole }} tubes, too many for one page.
+    Open one rack at a time, or download the CSV for the whole freezer.</p>{% endif %}
+  <table class="stack small">
+    <tr><th>Rack</th><th>Boxes</th><th>Tubes</th></tr>
+    {% for r, bx, n in racks %}<tr{% if rack is not none and r == rack %} style="font-weight:600;"{% endif %}>
+      <td><a href="{{ url_for('storage.freezer_report', freezer=freezer, rack=r) }}">{{ r or '(no rack)' }}</a></td>
+      <td data-label="Boxes">{{ bx|length }}</td><td data-label="Tubes">{{ n }}</td></tr>{% endfor %}
+  </table>
+  {% if rack is not none %}<p class="small" style="margin-bottom:0;"><a href="{{ url_for('storage.freezer_report', freezer=freezer) }}">Whole freezer</a></p>{% endif %}
+</div>
+{% endif %}
+{% if not summary_only %}
+{% for (rack, box), rows in groups %}
+<div class="card">
+  <h3 style="margin-top:0;">&#9744; {{ [rack and 'Rack ' ~ rack, box or '(no box)']|select|join(' / ') }} <span class="muted small">{{ rows|length }}</span></h3>
+  <table class="stack small">
+    <tr><th>Position</th><th>ID</th><th>Name</th><th>Project</th><th>Owner</th></tr>
+    {% for r in rows %}<tr><td>{{ r.position or 'n/a' }}</td><td data-label="ID">{{ r.code }}{% if r.out %} <span class="badge b-muted">out: {{ r.out }}</span>{% endif %}</td>
+      <td data-label="Name">{{ r.name }}</td><td data-label="Project">{{ r.project }}</td>
+      <td data-label="Owner">{{ r.owners|map(attribute='name')|join(', ') }}</td></tr>{% endfor %}
+  </table>
+</div>
+{% else %}<p class="muted">Nothing is recorded in {{ freezer }}.</p>{% endfor %}
+{% endif %}
+{% endif %}
+{% endblock %}

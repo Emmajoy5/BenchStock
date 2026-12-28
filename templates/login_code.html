@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Sign-in code | {{ product_name }}{% endblock %}
+{% block content %}
+<h1>Enter your sign-in code</h1>
+<p class="muted">Open your authenticator app and type the 6-digit code for {{ product_name }}.
+  Lost your phone? Type one of your recovery codes instead.</p>
+<form method="post" action="{{ url_for('signin.second_factor') }}" class="card" style="max-width:360px;">
+  {{ csrf_field() }}
+  <div class="field">
+    <label for="code">Code</label>
+    <input id="code" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" autofocus required
+           maxlength="11" style="font-size:1.3rem;letter-spacing:.15em;">
+  </div>
+  <button class="btn" type="submit">Continue</button>
+</form>
+<p class="muted small" style="margin-top:14px;">No phone and no recovery codes? Ask your lab administrator to switch
+  two-step sign-in off for your account. <a href="{{ url_for('logout') }}">Start again</a></p>
+{% endblock %}

@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}About | {{ product_name }}{% endblock %}
+{% block content %}
+<h1>About {{ product_name }}</h1>
+<p class="muted" style="max-width:760px;">A self-hosted web application for keeping a research group's stocks in
+  order: microbial strains, plant seed stocks, insect lines, cell lines, plasmids, primers, DNA and RNA extracts, and
+  biological and environmental samples. Each kind of record has its own fields, and every record has a storage
+  position, a project, a printable label and links to the records it came from. Microbial strains keep the full set of
+  culture tools: lab images, colony analysis, 3D models and Gram stain history. Version {{ version }}.</p>
+
+<h2>What you can do with it</h2>
+<div class="tile-grid">
+  <div class="tile"><h3>Records of every kind</h3>
+    <p class="muted small">Built-in types for organisms and cell lines, molecular biology stocks, and biological and
+      environmental samples. A lab administrator can hide the ones the lab does not use and add the lab's own, such as
+      antibodies or tissue blocks, with their own fields.</p></div>
+  <div class="tile"><h3>Links between records</h3>
+    <p class="muted small">Record where things came from: the soil sample a strain was isolated from, the strain a DNA
+      extract was made from, the plasmid a line was made with. Each record shows its links in both directions.</p></div>
+  <div class="tile"><h3>Sequences, maps and primers</h3>
+    <p class="muted small">Paste a sequence or upload a GenBank or FASTA file. Plasmids get a circular map with their
+      features and single-cutter enzymes; primers get length, GC content and melting temperature. Search every stored
+      sequence on both strands, with mismatches allowed.</p></div>
+  <div class="tile"><h3>Checks that come due</h3>
+    <p class="muted small">Revivals for strains, germination tests for seed stocks, food transfers for insect lines,
+      mycoplasma tests for cell lines. Each record can have an interval; the due date is shown green, amber or red and
+      every check is kept with its date, result and who did it.</p></div>
+  <div class="tile"><h3>Samples for NCBI</h3>
+    <p class="muted small">Environmental samples carry the MIxS fields NCBI asks for with a BioSample, are checked as you
+      type, and export as a MIxS sample sheet. Sequencing runs and public accessions are kept on sequencing records.</p></div>
+  <div class="tile"><h3>Microbial culture tools</h3>
+    <p class="muted small">For strains: dated Gram stains with micrographs, lab images with their conditions,
+      colony analysis and 3D models you can view or print.</p></div>
+  <div class="tile"><h3>Storage and labels</h3>
+    <p class="muted small">Record freezer, rack, box and position. Two records in one spot are flagged. Print labels
+      with a QR code that opens the record's page from a phone.</p></div>
+  <div class="tile"><h3>Import and export</h3>
+    <p class="muted small">Import an existing Excel or CSV list of any record type after previewing it. Export
+      everything as a ZIP of CSV files, with one sheet per record type, or an Excel workbook at any time.</p></div>
+  <div class="tile"><h3>Projects and access</h3>
+    <p class="muted small">Records are organised by project. You see a project only if you created it or someone gave you its access code and
+      the owner approved you. Lab administrators can open every project in their lab.</p></div>
+  <div class="tile"><h3>Shared labs</h3>
+    <p class="muted small">Several labs can use one installation, each with its own private catalog. Colleagues join a
+      lab with its join code and an admin's approval.</p></div>
+  <div class="tile"><h3>Search and chat (optional, off by default)</h3>
+    <p class="muted small">Search and ask questions about your catalogue in plain language. This is the
+      only part that uses a service outside the lab, so it is off unless the lab buys an Anthropic API
+      key of its own and sets it.
+      {% if ai_on %}It is switched on for this installation.{% else %}It is switched off here.{% endif %}</p></div>
+</div>
+
+<h2>How your data is handled</h2>
+<div class="card">
+  <ul style="margin:0; padding-left:20px;">
+    <li><strong>Where it is stored.</strong> Everything is stored on the computer or server that runs this installation: one database file, plus your photographs and 3D models. If this installation runs on a rented or cloud server, your data is on that server and in the care of its provider. Ask whoever runs it which it is.</li>
+    <li><strong>Who receives it.</strong> The authors of the software never receive your data and cannot see it. Nothing is sent anywhere else at all, with one exception: the optional AI features send a question and the catalogue text needed to answer it to Anthropic. Those are off unless the lab has bought an API key of its own and set it, and this installation {% if ai_on %}has one set{% else %}has not{% endif %}.</li>
+    <li><strong>Who can see it.</strong> Each lab's records, photos and models are visible only to that lab. Inside a lab, a record is visible only to the people with access to its project, and to the lab's administrators. The platform administrator account sees lab names and totals, never a lab's records. The person who owns or manages the computer or server can still open the files directly, including the data of every lab on a shared installation, so choose who runs it with care.</li>
+    <li><strong>Messages.</strong> A message sent from the Contact page goes to this installation's platform administrator, not to the authors of the software.</li>
+    <li>Passwords are stored as salted hashes. Accounts lock for a short time after repeated wrong passwords.</li>
+    <li>You can export all of your data whenever you like, and an administrator can take a full backup with the included backup script. Exports and backups are copies that you must keep safe yourselves.</li>
+  </ul>
+</div>
+
+<h2>Responsibility for the data</h2>
+<div class="card">
+  <ul style="margin:0; padding-left:20px;">
+    <li>This installation is run by whoever set it up. They, not the authors of the software, are responsible for the data stored here, for who can reach it, and for backups.</li>
+    <li>The authors have no access to this installation and cannot see or recover its data.</li>
+    <li>The software is free and comes with no warranty. The authors are not liable for lost or wrongly recorded data, unauthorised access or leaks. The full terms are in the MIT licence that comes with the software.</li>
+    <li>Take regular backups and keep them somewhere other than the computer that runs the app.</li>
+  </ul>
+</div>
+
+<h2>What it does not do</h2>
+<div class="card">
+  <ul style="margin:0; padding-left:20px;">
+    <li><strong>It does not count colonies automatically.</strong> Counts are entered by a person with each revival check, because automatic counts are unreliable when colonies touch.</li>
+    <li>Melting temperatures, maps and enzyme sites are calculated from the sequence as entered. Check anything that matters with your usual tools before ordering or cloning.</li>
+    <li>The plate analysis estimates how much of the dish is covered and the general look of the growth. It does not identify species or contamination.</li>
+    <li>3D models are for viewing, teaching and printing. They are not calibrated measurements of a colony.</li>
+    <li>Names recorded against actions (who added a record, who did a check) are typed in by the operator. They are a record, not proof of identity.</li>
+    <li>It is a practical record-keeping tool for a lab. It does not replace the procedures of an accredited culture collection or biobank, and it is not validated for GLP or GMP records.</li>
+  </ul>
+</div>
+
+<h2>Who can do what</h2>
+<div class="card">
+  <table>
+    <thead><tr><th>Role</th><th>What they can do</th></tr></thead>
+    <tbody>
+      <tr><td><strong>User</strong></td><td>Add, edit and delete records, links, plates, stains and checks in the projects they can edit.</td></tr>
+      <tr><td><strong>Lab admin</strong></td><td>Everything a user can do, plus manage the lab's accounts, approve people who ask to join, set custom fields, import and export data.</td></tr>
+      <tr><td><strong>Platform administrator</strong></td><td>Looks after the installation: issues activation codes, suspends or reactivates labs and reads messages from the Contact page. Cannot open any lab's catalog.</td></tr>
+    </tbody>
+  </table>
+  <p class="muted small" style="margin-bottom:0;">
+    {% if activation_required %}Setting up a new lab needs an activation code from the platform administrator.{% else %}Anyone who can reach this installation can set up a new lab.{% endif %}
+    To join an existing lab, ask its admin for the lab's join code, then <a href="{{ url_for('signup') }}">sign up</a> with it.
+    Need a code? <a href="{{ url_for('contact') }}">Contact us</a>.</p>
+</div>
+
+<h2>Technical details</h2>
+<div class="card">
+  <p style="margin-top:0;">Version {{ version }}. Built with Python and Flask, a single SQLite database file, and OpenCV,
+    NumPy, SciPy and Pillow for image analysis. The 3D viewer is bundled with the application, so it works without
+    an internet connection. It runs on Windows, macOS and Linux, and any device on the same network (including phones)
+    can use it through a browser.</p>
+  <p class="muted small" style="margin-bottom:0;">Found a problem or have an idea?
+    <a href="{{ url_for('contact') }}">Send a message</a>, and include this version number.</p>
+</div>
+{% endblock %}

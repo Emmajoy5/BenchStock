@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Check a box | {{ product_name }}{% endblock %}
+{% block content %}
+<p class="small muted" style="margin:0;"><a href="{{ url_for('scan.scan_home') }}">&larr; Scan</a></p>
+<h1>Check a box</h1>
+<p class="muted">Choose the box, then scan every tube in it. The page keeps track of what has been found, what is
+  missing and what is recorded somewhere else. When you finish, each record's history gets the result.</p>
+<form method="post" class="card" style="display:flex; gap:10px; flex-wrap:wrap; align-items:end;">
+  {{ csrf_field() }}
+  <div class="field" style="margin:0; flex:1; min-width:220px;"><label for="c-place">Box</label>
+    <select id="c-place" name="place" required>
+      <option value="">Choose&hellip;</option>
+      {% for p in places %}<option value="{{ p|join('|') }}">{{ p|select|join(' / ') }}</option>{% endfor %}
+    </select></div>
+  <button class="btn" type="submit">Start</button>
+</form>
+{% if recent %}
+<h2>Recent checks</h2>
+<div class="card">
+  <table class="stack small">
+    <tr><th>Box</th><th>Started</th><th>Finished</th></tr>
+    {% for c in recent %}
+    <tr><td><a href="{{ url_for('scan.check_page', check_id=c.check_id) }}">{{ [c.freezer, c.rack, c.box]|select|join(' / ') }}</a></td>
+      <td data-label="Started">{{ c.started_at }} by {{ c.started_by }}</td><td data-label="Finished">{{ c.finished_at or 'not finished' }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+{% endblock %}

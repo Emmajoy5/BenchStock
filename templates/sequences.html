@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% from "_pager.html" import pager %}
+{% block title %}Sequence data | {{ product_name }}{% endblock %}
+{% block content %}
+<h1>Sequence data</h1>
+<p class="muted" style="max-width:760px;">Genomes, amplicons, metagenomes and transcriptomes, with their NCBI accessions
+  and the files that hold the data. Files are referenced by path and checksum; they are not stored here, and
+  nothing is submitted to NCBI.</p>
+<form method="get" class="card field-row">
+  <div class="field"><label for="q">Search</label><input id="q" type="text" name="q" value="{{ q }}" placeholder="Title, accession or extract"></div>
+  <div class="field"><label for="type">Type</label>
+    <select id="type" name="type"><option value="">All types</option>
+      {% for k, label in seq_types %}<option value="{{ k }}" {% if sel_type == k %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select></div>
+  <div class="field"><label for="project">Project</label>
+    <select id="project" name="project"><option value="">All projects</option>
+      {% for p in projects %}<option value="{{ p.project_id }}" {% if sel_project == p.project_id %}selected{% endif %}>{{ p.name }}</option>{% endfor %}
+    </select></div>
+  <div class="field"><button class="btn" type="submit">Filter</button></div>
+</form>
+{% if can_add %}<p><a class="btn" href="{{ url_for('genomics.sequence_new') }}">Add a sequence record</a></p>{% endif %}
+{{ pager(pg, 'sequence records') }}
+<div class="card" style="padding:0;">
+<table class="stack">
+  <tr><th>Record</th><th>Type</th><th>From</th><th>Accessions</th><th>Project</th></tr>
+  {% for r in rows %}
+  <tr>
+    <td><a href="{{ url_for('genomics.sequence', seq_id=r.seq_id) }}">{{ seq_label(r.seq_id) }}</a> {{ r.title }}</td>
+    <td data-label="Type">{{ seq_type_labels.get(r.seq_type, r.seq_type) }}{% if r.platform %}, {{ r.platform }}{% endif %}</td>
+    <td data-label="From">{% if r.collection_id %}{{ r.collection_id }}{% endif %}{% if r.extract_label %} <span class="muted small">(extract {{ r.extract_label }})</span>{% endif %}</td>
+    <td data-label="Accessions" class="small">{{ [r.bioproject, r.biosample, r.sra_runs, r.genbank, r.assembly]|select|join(', ') }}</td>
+    <td data-label="Project">{{ r.project_name }}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="5" class="muted">No sequence records yet.</td></tr>
+  {% endfor %}
+</table>
+</div>
+{{ pager(pg) }}
+{% endblock %}

@@ -1,0 +1,297 @@
+{% extends "base.html" %}
+{% block title %}{{ product_name }}{% endblock %}
+{% block content %}
+{% macro icon(name) %}
+<svg class="ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  {% if name == 'search' %}<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>
+  {% elif name == 'plus' %}<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>
+  {% elif name == 'camera' %}<path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>
+  {% elif name == 'phone' %}<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>
+  {% elif name == 'download' %}<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/>
+  {% elif name == 'note' %}<path d="M6 3.5h9l3.5 3.5v13.5H6z"/><path d="M9 11h6M9 15h6"/>
+  {% elif name == 'grid' %}<rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/>
+  {% endif %}
+</svg>
+{% endmacro %}
+
+<style>
+  .home-hero { position:relative; overflow:hidden; border:1px solid var(--line); border-radius:20px;
+               padding:38px 40px 32px; margin:8px 0 26px;
+               background:
+                 radial-gradient(900px 320px at 12% -10%, rgba(14,116,144,.13), transparent 60%),
+                 radial-gradient(700px 300px at 100% 110%, rgba(21,128,61,.09), transparent 60%),
+                 linear-gradient(180deg, #f3f8fb 0%, #ffffff 100%); }
+  .home-hero .top { display:flex; align-items:center; gap:30px; flex-wrap:wrap; }
+  .home-hero .logo { width:112px; height:112px; border-radius:24px; background:#fff; padding:10px; flex-shrink:0;
+                     border:1px solid var(--line); box-shadow:0 8px 24px rgba(23,32,51,.10); object-fit:contain; }
+  .home-hero .eyebrow { font-size:12px; letter-spacing:.12em; text-transform:uppercase; color:var(--accent); font-weight:600; margin:0 0 8px; }
+  .home-hero h1 { font-size:clamp(28px,4.4vw,42px); line-height:1.12; margin:0 0 12px; letter-spacing:-.01em; }
+  .home-hero .lead { color:#4a5568; font-size:16.5px; max-width:58ch; margin:0 0 20px; }
+  /* What wants doing today, before the description of what the tool is. Somebody
+     who opens this every morning needs the first, not the second. */
+  .home-hero .today { font-size:17px; line-height:1.5; max-width:62ch; margin:0 0 14px;
+                      color:var(--text); font-weight:600; }
+  .home-hero .today .day { color:var(--muted); font-weight:400; }
+  .home-hero .today .detail { display:block; margin-top:3px; font-weight:400; font-size:15px; color:#4a5568; }
+  .home-hero .today.urgent { border-left:3px solid var(--bad); padding-left:12px; }
+  .home-hero .cta { display:flex; gap:10px; flex-wrap:wrap; }
+  .home-hero .cta .btn { padding:11px 20px; font-size:14.5px; border-radius:10px; }
+  .home-hero .cta .btn.primary { background:var(--accent); color:#fff; font-weight:600; }
+  .home-hero .cta .btn.primary:hover { background:#155e75; }
+
+  .stat-strip { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); margin-top:30px;
+                border:1px solid var(--line); border-radius:14px; background:#fff; overflow:hidden; }
+  .stat-strip .s { padding:16px 20px; border-left:1px solid var(--line); }
+  .stat-strip .s:first-child { border-left:none; }
+  .stat-strip a { display:block; text-decoration:none; }
+  .stat-strip b { display:block; font-size:28px; line-height:1.1; color:var(--text); font-variant-numeric:tabular-nums; }
+  .stat-strip span { display:block; margin-top:4px; font-size:12px; color:var(--muted); letter-spacing:.02em; }
+
+  .sec-head { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin:30px 0 12px; }
+  .sec-head h2 { margin:0; font-size:18px; }
+  .sec-head a { font-size:13px; }
+
+  .actions { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:14px; }
+  .action { display:flex; gap:14px; align-items:flex-start; background:var(--card); border:1px solid var(--line);
+            border-radius:14px; padding:16px 18px; color:var(--text); transition:transform .15s, border-color .15s, background .15s; }
+  .action:hover { border-color:var(--accent); background:#fff; box-shadow:0 6px 18px rgba(23,32,51,.08); transform:translateY(-2px); text-decoration:none; }
+  .action .ico-wrap { flex-shrink:0; width:42px; height:42px; border-radius:11px; display:flex; align-items:center; justify-content:center;
+                      background:rgba(14,116,144,.10); color:var(--accent); }
+  .action h3 { margin:1px 0 4px; font-size:15px; }
+  .action p { margin:0; font-size:13px; color:var(--muted); line-height:1.45; }
+
+  .due-card { padding:6px 8px; }
+  .legend { margin:-4px 0 10px; }
+  .recent { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:12px; }
+  .recent a { display:block; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; color:var(--text); }
+  .recent a:hover { border-color:var(--accent); text-decoration:none; }
+  .recent .nm { font-weight:600; font-size:14.5px; font-style:italic; }
+  .recent .mt { margin-top:6px; font-size:12.5px; color:var(--muted); }
+
+  /* Projects on the go: one card each, with where it has got to and a box to say so. */
+  .proj-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:12px; }
+  .proj { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+  .proj .nm { font-weight:600; font-size:14.5px; }
+  .proj .meta { margin-top:3px; font-size:12.5px; color:var(--muted); }
+  .proj .bar { height:7px; border-radius:4px; background:var(--line); margin:10px 0 6px; overflow:hidden; }
+  .proj .bar i { display:block; height:100%; background:var(--accent); border-radius:4px; }
+  .proj .note { font-size:12.5px; margin:4px 0 0; }
+  .proj form { margin-top:10px; display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+  .proj form select, .proj form input { font-size:12.5px; padding:5px 7px; }
+  .proj form input.pc { width:66px; }
+  .proj form input.nt { flex:1; min-width:120px; }
+
+  @media (max-width:640px) {
+    .home-hero { padding:26px 20px 22px; border-radius:16px; }
+    .home-hero .logo { width:84px; height:84px; border-radius:18px; }
+    .stat-strip .s { padding:12px 14px; }
+  }
+</style>
+
+<section class="home-hero">
+  <div class="top">
+    <img class="logo" src="{{ url_for('static', filename='logo-sm.png') }}" alt="{{ product_name }} logo">
+    <div style="flex:1;min-width:260px;">
+      <p class="eyebrow">Lab stock manager</p>
+      <h1>Every stock, where it is and when it is due.</h1>
+      {% if today %}
+      <p class="today {{ 'urgent' if today.urgent }}">
+        <span class="day">{{ today.date }}.</span> {{ today.headline }}
+        {% if today.detail %}<span class="detail">{{ today.detail }}</span>{% endif %}
+      </p>
+      {% endif %}
+      <p class="lead">Strains, plant and insect lines, cell lines, plasmids, primers, extracts and field samples in one
+        searchable place, with freezer positions, links between records, checks that come due and sequence tools.</p>
+      <div class="cta">
+        <a class="btn primary" href="{{ url_for('catalog') }}">Browse the catalog</a>
+        <a class="btn secondary" href="{{ url_for('add_species') }}">Add a record</a>
+      </div>
+    </div>
+  </div>
+  <div class="stat-strip">
+    <div class="s"><b>{{ stats.species }}</b><span>records in your projects</span></div>
+    {% for key, label in categories %}{% if stats.by_category.get(key) %}
+    <div class="s"><a href="{{ url_for('catalog', kind='cat:' ~ key) }}"><b>{{ stats.by_category[key] }}</b><span>{{ label|lower }}</span></a></div>
+    {% endif %}{% endfor %}
+    {% if stats.images %}<div class="s"><b>{{ stats.images }}</b><span>plate images</span></div>{% endif %}
+  </div>
+</section>
+
+{% if assignments %}
+<div class="sec-head"><h2>Your assignments <span class="badge {{ 'b-warn' if assignments|selectattr('due_on')|selectattr('due_on','lt',today_date)|list else 'b-muted' }}">{{ assignments|length }}</span></h2></div>
+<div class="card due-card">
+  <table class="stack">
+    <tr><th>What</th><th>Project</th><th>Due</th><th>State</th></tr>
+    {% for a in assignments[:8] %}
+    <tr>
+      <td>{% if a.is_milestone %}<span class="badge">milestone</span> {% endif %}
+        <a href="{{ url_for('project_detail', project_id=a.project_id) }}#task-{{ a.task_id }}">{{ a.title }}</a></td>
+      <td data-label="Project"><a href="{{ url_for('project_detail', project_id=a.project_id) }}">{{ a.project_name }}</a></td>
+      <td data-label="Due">{% if a.due_on %}{{ a.due_on }}{% if a.due_on < today_date %} <span class="badge b-bad">late</span>{% elif a.due_on == today_date %} <span class="badge b-warn">today</span>{% endif %}{% else %}<span class="muted">none</span>{% endif %}</td>
+      <td data-label="State">
+        <form method="post" action="{{ url_for('project_task_state', project_id=a.project_id, task_id=a.task_id) }}">
+          {{ csrf_field() }}
+          <input type="hidden" name="back" value="{{ url_for('home') }}">
+          <select name="state" data-autosubmit aria-label="State of {{ a.title }}">
+            {% for s in task_states %}<option value="{{ s }}"{% if a.state == s %} selected{% endif %}>{{ s }}</option>{% endfor %}
+          </select>
+          <noscript><button class="btn small secondary" type="submit">Set</button></noscript>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% if assignments|length > 8 %}
+  <p class="small muted" style="margin-bottom:0;">{{ assignments|length - 8 }} more, on the project pages.</p>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if needs_revival %}
+<div class="sec-head"><h2>Checks due <span class="badge b-warn">{{ '{:,}'.format(revival_total) }}</span></h2></div>
+<p class="muted small legend">
+  <span class="badge b-good">green</span> not due &middot;
+  <span class="badge b-warn">amber</span> due within 5 days &middot;
+  <span class="badge b-bad">red</span> due today or overdue
+</p>
+<div class="card due-card">
+  <table class="stack">
+    <tr><th>Record</th><th>Check</th><th>Status</th><th>Due</th><th>Last done</th><th>Added by</th><th></th></tr>
+    {% for r in needs_revival %}
+    <tr>
+      <td><a href="{{ url_for('species', cid=r.org.collection_id) }}">{{ r.org.full_name }}</a></td>
+      <td data-label="Check">{{ r.check }}</td>
+      <td data-label="Status"><span class="badge {{ r.badge.cls }}">{{ r.badge.label }}</span></td>
+      <td data-label="Due">{{ r.status.due_date or 'n/a' }}</td>
+      <td data-label="Last done">{{ r.org.last_revival_date or 'never' }}</td>
+      <td data-label="Added by">{{ r.org.added_by or 'n/a' }}</td>
+      <td><a class="btn small secondary" href="{{ url_for('species', cid=r.org.collection_id) }}">Log check</a></td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% if revival_total > needs_revival|length %}
+  <p style="margin-bottom:0;"><a href="{{ url_for('revivals_due') }}">Show all {{ '{:,}'.format(revival_total) }} checks due</a></p>
+  {% endif %}
+</div>
+{% else %}
+<div class="card muted" style="display:flex;align-items:center;gap:10px;">
+  <span class="badge b-good">All clear</span> Nothing is due: no revivals, germination tests, transfers or other checks.
+</div>
+{% endif %}
+
+{% set att = stock_attention() %}
+{% if att.low or att.out %}
+<div class="grid2">
+  {% if att.out %}
+  <div>
+    <div class="sec-head"><h2>Out of storage <span class="badge b-warn">{{ att.out|length }}</span></h2><a href="{{ url_for('stock.stock_home') }}">All &rarr;</a></div>
+    <div class="card"><table class="stack small">
+      <tr><th>Tube</th><th>With</th><th>Since</th></tr>
+      {% for x in att.out[:6] %}<tr><td><a href="{{ url_for('species', cid=x.org.collection_id) }}">{{ x.what }}</a> {{ x.org.full_name }}</td>
+        <td data-label="With">{{ x.by }}</td><td data-label="Since">{{ x.at }}{% if x.late %} <span class="badge b-bad">late</span>{% endif %}</td></tr>{% endfor %}
+    </table></div>
+  </div>{% endif %}
+  {% if att.low %}
+  <div>
+    <div class="sec-head"><h2>Low stock <span class="badge b-bad">{{ att.low|length }}</span></h2><a href="{{ url_for('stock.stock_home') }}">All &rarr;</a></div>
+    <div class="card"><table class="stack small">
+      <tr><th>Record</th><th>Left</th></tr>
+      {% for x in att.low[:6] %}<tr><td><a href="{{ url_for('species', cid=x.org.collection_id) }}#stock">{{ x.org.collection_id }}</a> {{ x.org.full_name }}</td>
+        <td data-label="Left">{{ fmt_amount(x.amount) }} {{ x.unit or '' }}</td></tr>{% endfor %}
+    </table></div>
+  </div>{% endif %}
+</div>
+{% endif %}
+
+<div class="sec-head"><h2>What would you like to do?</h2></div>
+<div class="actions">
+  <a class="action" href="{{ url_for('catalog') }}">
+    <span class="ico-wrap">{{ icon('search') }}</span>
+    <div><h3>Browse the catalog</h3><p>Search every record by name, ID, field or note, and filter by type or project.</p></div>
+  </a>
+  <a class="action" href="{{ url_for('add_species') }}">
+    <span class="ico-wrap">{{ icon('plus') }}</span>
+    <div><h3>Add a record</h3><p>A strain, a plasmid, a primer, a cell line, a seed stock or a sample, each with its own fields.</p></div>
+  </a>
+  <a class="action" href="{{ url_for('storage_map') }}">
+    <span class="ico-wrap">{{ icon('grid') }}</span>
+    <div><h3>See the storage map</h3><p>Find which freezer and box holds each tube.</p></div>
+  </a>
+  <a class="action" href="{{ url_for('scan.scan_home') }}">
+    <span class="ico-wrap">{{ icon('camera') }}</span>
+    <div><h3>Scan a label</h3><p>Open a record, take a tube out or put it back, or check everything in a box.</p></div>
+  </a>
+  <a class="action" href="{{ url_for('upload') }}">
+    <span class="ico-wrap">{{ icon('camera') }}</span>
+    <div><h3>Upload a lab image</h3><p>Plates, gels, slides, instrument screens, the specimen itself. A plate also gets its medium, its conditions and a 3D colony model when you want one.</p></div>
+  </a>
+  <a class="action" href="{{ url_for('connect') }}">
+    <span class="ico-wrap">{{ icon('phone') }}</span>
+    <div><h3>Connect on your phone</h3><p>Scan a QR code to open the same live library on your own device, with no install.</p></div>
+  </a>
+  <a class="action" href="{{ url_for('export') }}">
+    <span class="ico-wrap">{{ icon('download') }}</span>
+    <div><h3>Export the data</h3><p>One click gives a ZIP of plain CSV files with all your data.</p></div>
+  </a>
+  <a class="action" href="{{ url_for('feedback') }}">
+    <span class="ico-wrap">{{ icon('note') }}</span>
+    <div><h3>Feedback and evaluation</h3><p>Two quick questions, plus an optional questionnaire that supports research on the tool.</p></div>
+  </a>
+</div>
+
+<div class="sec-head"><h2>Projects on the go</h2><a href="{{ url_for('projects_home') }}">All projects &rarr;</a></div>
+{% if ongoing %}
+<div class="proj-grid">
+  {% for row in ongoing[:6] %}
+  {% set pr = row.p %}{% set up = row.latest %}
+  <div class="proj">
+    <div class="nm"><a href="{{ url_for('project_detail', project_id=pr.project_id) }}">{{ pr.name }}</a></div>
+    <div class="meta">{{ pr.category or 'No category' }} &middot;
+      <a href="{{ url_for('catalog', project=pr.project_id) }}">{{ row.records }} record{{ '' if row.records == 1 else 's' }}</a>
+      {% if up and up.stage %} &middot; {{ up.stage }}{% endif %}
+    </div>
+    {% if up and up.percent is not none %}
+    <div class="bar" role="img" aria-label="{{ up.percent }} percent"><i style="width:{{ up.percent }}%;"></i></div>
+    <div class="meta">{{ up.percent }}% &middot; updated {{ up.entered_at[:10] }}{% if up.entered_by %} by {{ up.entered_by }}{% endif %}</div>
+    {% elif up %}
+    <div class="meta" style="margin-top:8px;">Updated {{ up.entered_at[:10] }}{% if up.entered_by %} by {{ up.entered_by }}{% endif %}</div>
+    {% else %}
+    <div class="meta" style="margin-top:8px;">No progress recorded yet.</div>
+    {% endif %}
+    {% if up and up.note %}<p class="note">{{ up.note }}</p>{% endif %}
+    {% if row.can_edit %}
+    <form method="post" action="{{ url_for('project_progress_add', project_id=pr.project_id) }}">
+      {{ csrf_field() }}
+      <input type="hidden" name="back" value="{{ url_for('home') }}">
+      <select name="stage" aria-label="Stage of {{ pr.name }}">
+        <option value="">Stage</option>
+        {% for s in project_stages %}<option value="{{ s }}"{% if up and up.stage == s %} selected{% endif %}>{{ s }}</option>{% endfor %}
+      </select>
+      <input class="pc" type="number" name="percent" min="0" max="100" aria-label="Percent done on {{ pr.name }}"
+             placeholder="%" value="{{ up.percent if up and up.percent is not none else '' }}">
+      <input class="nt" type="text" name="note" maxlength="300" placeholder="What happened"
+             aria-label="What happened on {{ pr.name }}">
+      <button class="btn small secondary" type="submit">Update</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% elif my_projects %}
+<p class="muted">Nothing active just now. <a href="{{ url_for('projects_home') }}">Your projects</a> are all finished or archived.</p>
+{% else %}
+<p class="muted">You have no projects yet. <a href="{{ url_for('projects_home') }}">Create one</a> or enter an access code someone gave you.</p>
+{% endif %}
+
+{% if recent %}
+<div class="sec-head"><h2>Recently added</h2><a href="{{ url_for('catalog') }}">View all &rarr;</a></div>
+<div class="recent">
+  {% for o in recent %}
+  <a href="{{ url_for('species', cid=o.collection_id) }}">
+    <div class="nm">{{ o.full_name }}</div>
+    <div class="mt">{{ o.collection_id }} &middot; {{ type_labels().get(o.record_type, o.record_type) }}</div>
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

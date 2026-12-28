@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "_pager.html" import pager %}
+{% from "_history_list.html" import history_list %}
+{% block title %}{{ 'Change history' if lab_wide else 'History of ' ~ cid }} | {{ product_name }}{% endblock %}
+{% block content %}
+{% if lab_wide %}
+<p class="small muted" style="margin:0;"><a href="{{ url_for('admin_home') }}">&larr; Admin</a></p>
+<h1>Change history</h1>
+<p class="muted">Every change to every record in the lab: who made it, when, and each field's value before and after.
+  Entries can't be edited or removed from inside the app.</p>
+<form method="get" class="card filters" style="display:flex; gap:10px; flex-wrap:wrap; align-items:end;">
+  <div class="field" style="margin:0;"><label for="h-q">Record ID or name</label><input id="h-q" name="q" value="{{ f.q }}"></div>
+  <div class="field" style="margin:0;"><label for="h-who">Person</label>
+    <select id="h-who" name="who"><option value="">Anyone</option>{% for p in people %}<option {{ 'selected' if p == f.who }}>{{ p }}</option>{% endfor %}</select></div>
+  <div class="field" style="margin:0;"><label for="h-action">What</label>
+    <select id="h-action" name="action"><option value="">Any change</option>{% for k, v in actions.items() %}<option value="{{ k }}" {{ 'selected' if k == f.action }}>{{ v }}</option>{% endfor %}</select></div>
+  <div class="field" style="margin:0;"><label for="h-since">From</label><input id="h-since" type="date" name="since" value="{{ f.since }}"></div>
+  <div class="field" style="margin:0;"><label for="h-until">To</label><input id="h-until" type="date" name="until" value="{{ f.until }}"></div>
+  <button class="btn secondary" type="submit">Show</button>
+  <a class="btn secondary" href="{{ url_for('history.lab_history', format='csv', **f) }}">Download CSV</a>
+</form>
+{% else %}
+<p class="small muted" style="margin:0;"><a href="{{ url_for('genomics.sequence', seq_id=seq_id) if seq_id else url_for('species', cid=cid) }}">&larr; {{ cid }}</a></p>
+<h1>History of {{ org.full_name }}</h1>
+<p class="muted">Every change to {{ cid }}: who made it, when, and each field's value before and after.
+  <a href="{{ url_for('history.sequence_history', seq_id=seq_id, format='csv') if seq_id else url_for('history.record_history', cid=cid, format='csv') }}">Download as CSV</a></p>
+{% endif %}
+{{ pager(pg, 'changes') }}
+{% if changes %}
+<div class="card">{{ history_list(changes, show_record=lab_wide) }}</div>
+{% else %}
+<p class="muted">No changes recorded{{ ' for these filters' if lab_wide }}.</p>
+{% endif %}
+{{ pager(pg, 'changes') }}
+{% endblock %}

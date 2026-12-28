@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Add a record | {{ product_name }}{% endblock %}
+{% block content %}
+<h1>Add a record</h1>
+<p class="muted">What are you adding? Each kind has its own fields. {% if current_user().role == 'admin' %}Kinds your lab needs that are not here can be added under <a href="{{ url_for('admin_record_types') }}">Admin &rarr; Record types</a>.{% endif %}</p>
+{% for cat_key, cat_label in categories %}
+{% set group = types|selectattr('category', 'equalto', cat_key)|list %}
+{% if group %}
+<h2>{{ cat_label }}</h2>
+<div class="type-grid">
+  {% for t in group %}
+  <a class="card type-card" href="{{ url_for('add_species', type=t.key, project=keep.get('project'), link_to=keep.get('link_to'), link_relation=keep.get('link_relation')) }}">
+    <strong>{{ t.label }}</strong>
+    {% if t.description %}<span class="muted small">{{ t.description }}</span>{% endif %}
+    {% if counts.get(t.key) %}<span class="small muted">{{ counts[t.key] }} in your projects</span>{% endif %}
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+{% endfor %}
+{% endblock %}

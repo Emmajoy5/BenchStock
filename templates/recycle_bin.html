@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Recycle bin | {{ product_name }}{% endblock %}
+{% block content %}
+<h1>Recycle bin</h1>
+<p class="muted">Deleted records stay here for {{ days }} days with their photos, checks and links, then are removed
+  for good. Their IDs are never given to another record.
+  {% if current_user().role != 'admin' %}You see records deleted from projects you own, and the ones you deleted yourself.{% endif %}</p>
+{% if entries %}
+<div class="card">
+  <table class="stack">
+    <tr><th>Record</th><th>Deleted</th><th>Reason</th><th>Days left</th><th></th></tr>
+    {% for e in entries %}
+    <tr>
+      <td><strong>{{ e.r.collection_id }}</strong> {{ e.r.full_name }}
+        <div class="small muted">{{ type_labels_map.get(e.r.record_type, e.r.record_type) }}{% if e.r.project_name %} &middot; {{ e.r.project_name }}{% endif %}</div></td>
+      <td data-label="Deleted" class="small">{{ e.r.deleted_at }} UTC<br>by {{ e.r.deleted_by or 'n/a' }}</td>
+      <td data-label="Reason">{{ e.r.reason }}</td>
+      <td data-label="Days left">{{ e.left }}</td>
+      <td>
+        <form method="post" action="{{ url_for('recycle.bin_restore', bin_id=e.r.bin_id) }}" style="display:flex; gap:6px; flex-wrap:wrap;">
+          {{ csrf_field() }}
+          {% if not e.project_ok %}
+          <select name="project_id" aria-label="Project to restore into" required>
+            <option value="">Restore into project&hellip;</option>
+            {% for p in projects %}<option value="{{ p.project_id }}">{{ p.name }}</option>{% endfor %}
+          </select>
+          {% endif %}
+          <button class="btn small" type="submit">Restore</button>
+        </form>
+        {% if current_user().role == 'admin' %}
+        <details style="margin-top:6px;"><summary class="small">Remove for good</summary>
+          <form method="post" action="{{ url_for('recycle.bin_purge', bin_id=e.r.bin_id) }}" style="margin-top:6px;">
+            {{ csrf_field() }}
+            <label class="small" for="c-{{ e.r.bin_id }}">Type {{ e.r.collection_id }} to confirm</label>
+            <input id="c-{{ e.r.bin_id }}" name="confirm" autocomplete="off" style="width:160px;">
+            <button class="btn small danger" type="submit">Remove</button>
+          </form>
+        </details>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% else %}
+<p class="muted">The recycle bin is empty.</p>
+{% endif %}
+{% if recent %}
+<h2>Recently restored or removed</h2>
+<div class="card">
+  <table class="stack small">
+    <tr><th>Record</th><th>Deleted</th><th>Then</th></tr>
+    {% for r in recent %}
+    <tr><td>{{ r.collection_id }} {{ r.full_name }}</td>
+      <td data-label="Deleted">{{ r.deleted_at }} by {{ r.deleted_by or 'n/a' }}: {{ r.reason }}</td>
+      <td data-label="Then">{{ 'Restored' if r.status == 'restored' else 'Removed for good' }} {{ r.finished_at }}{% if r.finished_by %} by {{ r.finished_by }}{% endif %}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+{% endblock %}

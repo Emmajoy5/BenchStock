@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "_pager.html" import pager %}
+{% block title %}Checks due | {{ product_name }}{% endblock %}
+{% block content %}
+<p class="small muted" style="margin:0;"><a href="{{ url_for('home') }}">&larr; Home</a></p>
+<h1>Checks due</h1>
+<p class="muted small"><span class="badge b-warn">amber</span> due within 5 days &middot;
+  <span class="badge b-bad">red</span> due today or overdue. Most urgent first.</p>
+{{ pager(pg, 'records') }}
+<div class="card due-card">
+  <table class="stack">
+    <tr><th>Record</th><th>Check</th><th>Status</th><th>Due</th><th>Last done</th><th>Added by</th><th></th></tr>
+    {% for r in needs_revival %}
+    <tr>
+      <td><a href="{{ url_for('species', cid=r.org.collection_id) }}">{{ r.org.full_name }}</a></td>
+      <td data-label="Check">{{ r.check }}</td>
+      <td data-label="Status"><span class="badge {{ r.badge.cls }}">{{ r.badge.label }}</span></td>
+      <td data-label="Due">{{ r.status.due_date or 'n/a' }}</td>
+      <td data-label="Last done">{{ r.org.last_revival_date or 'never' }}</td>
+      <td data-label="Added by">{{ r.org.added_by or 'n/a' }}</td>
+      <td><a class="btn small secondary" href="{{ url_for('species', cid=r.org.collection_id) }}">Log check</a></td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{{ pager(pg, 'records') }}
+{% endblock %}

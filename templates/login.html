@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Log in | {{ product_name }}{% endblock %}
+{% block content %}
+<h1>Log in</h1>
+<p class="muted">Enter your lab account to use the catalog.</p>
+
+{% if demo_mode %}
+<div class="card" style="max-width:360px;border-left:3px solid var(--accent);">
+  <b>Public demo.</b> Sign in with username <code>{{ demo_credentials[0] }}</code> and password
+  <code>{{ demo_credentials[1] }}</code>. Everything resets every {{ demo_reset_hours|round|int }} hours,
+  so nothing you do here is kept.
+</div>
+{% endif %}
+
+<form method="post" action="{{ url_for('login') }}" class="card" style="max-width:360px;">
+  {{ csrf_field() }}
+  <div class="field">
+    <label for="username">Username</label>
+    <input id="username" type="text" name="username" autocomplete="username" autofocus required>
+  </div>
+  <div class="field">
+    <label for="password">Password</label>
+    <input id="password" type="password" name="password" autocomplete="current-password" required>
+  </div>
+  <button class="btn" type="submit">Log in</button>
+  <p class="small" style="margin:12px 0 0;"><a href="{{ url_for('pwreset.forgot') }}">Forgot your password?</a></p>
+</form>
+{% if sso_enabled() %}
+<p style="max-width:360px;"><a class="btn secondary" style="width:100%;justify-content:center;" href="{{ url_for('signin.sso_start') }}">{{ sso_button_label() }}</a></p>
+{% endif %}
+<p class="muted small" style="margin-top:14px;">Joining a lab that already uses {{ product_name }}? <a href="{{ url_for('signup') }}">Sign up with your lab's join code</a>, then ask project owners for access to their projects.
+  Setting up a new lab? <a href="{{ url_for('signup') }}">Sign up your lab</a>. You'll need an activation code from the platform administrator.</p>
+{% endblock %}

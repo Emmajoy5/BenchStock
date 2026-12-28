@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Scan | {{ product_name }}{% endblock %}
+{% block content %}
+<h1>Scan</h1>
+<p class="muted">Scan a label with a barcode scanner, take a photo of it, or type the ID. Codes look like
+  BS-STAAUR-001, or BS-STAAUR-001/3 for an aliquot.</p>
+
+<nav class="tabs" aria-label="What a scan does" style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
+  {% for k, v in modes.items() %}
+  <a class="btn {{ '' if k == mode else 'secondary' }}" href="{{ url_for('scan.scan_home', mode=k) }}" {% if k == mode %}aria-current="page"{% endif %}>{{ v }}</a>
+  {% endfor %}
+  <a class="btn secondary" href="{{ url_for('scan.check_home') }}">Check a box</a>
+</nav>
+
+{% if problem %}<div class="flash" style="background:#fff7ed; border-color:#b45309; color:#7c2d12;" role="alert">{{ problem }}</div>{% endif %}
+
+{% if item %}
+{% set o = item.data.org %}{% set a = item.aliquot %}
+<div class="card" style="border-color:var(--accent);">
+  <h2 style="margin-top:0;">{{ item.label }} <span class="muted small">{{ o.full_name }}</span></h2>
+  {% if a %}
+  <p>Aliquot {{ a.number }}: {{ [a.freezer, a.rack, a.box, a.position and 'pos. ' ~ a.position]|select|join(' / ') or 'no position' }},
+    <strong>{{ aliquot_status_labels[a.status] }}</strong>{% if a.status == 'out' %} with {{ a.out_by }} since {{ a.out_at }}{% endif %}.</p>
+  {% else %}
+  <p>{{ storage_summary(o, True) or 'No location recorded' }}{% if o.out_at %}: <strong>out with {{ o.out_by }} since {{ o.out_at }}</strong>{% endif %}.</p>
+  {% endif %}
+  {% if not item.data.can_edit %}
+  <p class="muted">You can see this record but not change it.</p>
+  {% elif mode == 'out' %}
+    {% set busy = (a and a.status != 'in_store') or (not a and o.out_at) %}
+    {% if busy %}<p>It is not in storage, so it can't be taken out.</p>{% else %}
+    <form method="post" action="{{ url_for('stock.aliquot_action', cid=item.cid, number=a.number) if a else url_for('stock.checkout', cid=item.cid) }}" style="display:flex; gap:8px; flex-wrap:wrap; align-items:end;">
+      {{ csrf_field() }}<input type="hidden" name="action" value="out"><input type="hidden" name="next" value="{{ url_for('scan.scan_home', mode='out') }}">
+      <div class="field" style="margin:0;"><label for="s-note">For</label><input id="s-note" name="note" placeholder="e.g. streak a plate"></div>
+      <div class="field" style="margin:0;"><label for="s-due">Due back</label><input id="s-due" name="due" type="date" min="{{ today }}"></div>
+      <button class="btn" type="submit" autofocus>Take out {{ item.label }}</button>
+    </form>{% endif %}
+  {% elif mode == 'in' %}
+    {% set out = (a and a.status == 'out') or (not a and o.out_at) %}
+    {% if not out %}<p>It is not recorded as out.</p>{% else %}
+    <form method="post" action="{{ url_for('stock.aliquot_action', cid=item.cid, number=a.number) if a else url_for('stock.checkout', cid=item.cid) }}" style="display:flex; gap:8px; flex-wrap:wrap; align-items:end;">
+      {{ csrf_field() }}<input type="hidden" name="action" value="in"><input type="hidden" name="next" value="{{ url_for('scan.scan_home', mode='in') }}">
+      <div class="field" style="margin:0;"><label for="s-pos">New position (if moved)</label><input id="s-pos" name="position" placeholder="{{ (a.position if a else o.storage_position) or 'e.g. A3' }}"></div>
+      <button class="btn" type="submit" autofocus>Put back {{ item.label }}</button>
+    </form>{% endif %}
+  {% endif %}
+  <p class="small" style="margin-bottom:0;"><a href="{{ url_for('stock.aliquot_page', cid=item.cid, number=a.number) if a else url_for('species', cid=item.cid) }}">Open the record</a></p>
+</div>
+{% endif %}
+
+<div class="grid2">
+  <form method="post" class="card" autocomplete="off">
+    {{ csrf_field() }}<input type="hidden" name="mode" value="{{ mode }}">
+    <h2 style="margin-top:0;">Scan or type</h2>
+    <label for="s-code">Label code or ID</label>
+    <input id="s-code" name="code" {{ '' if item else 'autofocus' }} placeholder="BS-STAAUR-001" style="width:100%; font-size:18px;" inputmode="text" autocapitalize="characters">
+    <button class="btn" type="submit" style="margin-top:10px;">Find</button>
+    <p class="muted small">A USB or Bluetooth scanner types the code and presses Enter for you.</p>
+  </form>
+  <form method="post" enctype="multipart/form-data" class="card">
+    {{ csrf_field() }}<input type="hidden" name="mode" value="{{ mode }}">
+    <h2 style="margin-top:0;">Photo of the label</h2>
+    <label for="s-photo">Take or choose a photo</label>
+    <input id="s-photo" name="photo" type="file" accept="image/*" capture="environment" data-autosubmit>
+    <button class="btn secondary" type="submit" style="margin-top:10px;">Read the photo</button>
+    <div id="live" hidden style="margin-top:12px;">
+      <button class="btn secondary" type="button" id="live-start">Use the camera live</button>
+      <video id="live-video" playsinline muted hidden style="width:100%; max-width:420px; border-radius:10px; margin-top:8px;"></video>
+      <p class="muted small" id="live-msg" aria-live="polite"></p>
+    </div>
+  </form>
+</div>
+<script src="{{ url_for('static', filename='scan.js') }}"></script>
+{% endblock %}

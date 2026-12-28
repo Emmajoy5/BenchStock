@@ -1,0 +1,285 @@
+{% extends "base.html" %}
+{% block title %}Admin | {{ product_name }}{% endblock %}
+{% block content %}
+<h1>Admin</h1>
+<p class="muted">Manage accounts and the source-labs list, and download the full data export. These are
+  the only things that are admin-only here. As an admin you can open every project in this lab.
+  Other people see only the projects they own or were given access to.</p>
+<p><a class="btn secondary" href="{{ url_for('admin_access') }}">Who can see what: projects, owners and members</a>
+  <a class="btn secondary" href="{{ url_for('admin_record_types') }}">Record types</a>
+  <a class="btn secondary" href="{{ url_for('history.lab_history') }}">Change history</a>
+  <a class="btn secondary" href="{{ url_for('recycle.bin_home') }}">Recycle bin{% set nb = bin_count() %}{% if nb %} ({{ nb }}){% endif %}</a>
+  <a class="btn secondary" href="{{ url_for('storage.setup') }}">Storage set-up</a>
+  <a class="btn secondary" href="{{ url_for('reminders.admin_reminders') }}">Reminder emails</a></p>
+
+{% set bk = backup_status() %}
+<h2>Backups of this installation</h2>
+<div class="card"{% if bk.problems %} style="border-color:#f0b429;"{% endif %}>
+  {% if bk.last %}
+  <p style="margin-top:0;">Newest backup: <strong>{{ bk.last.at }} UTC</strong> ({{ bk.age_hours }} hours ago),
+    {{ '{:,.1f}'.format(bk.last.size_bytes / 1048576) }} MB.
+    {% if bk.check %}Last checked by a trial restore {{ bk.check.at }} UTC: {{ 'worked' if bk.check.ok else 'FAILED' }}.{% endif %}</p>
+  {% else %}<p style="margin-top:0;">No backup has been recorded on this server.</p>{% endif %}
+  {% for p in bk.problems %}<p class="small" style="color:#b45309; margin:4px 0;">{{ p }}</p>{% endfor %}
+  <p class="muted small" style="margin-bottom:0;">Backups cover every lab on this installation and are made by whoever runs the
+    server (python backup.py --verify, nightly). Ask them if this looks wrong.</p>
+</div>
+
+<h2>Lab name</h2>
+<div class="card">
+  <p class="muted" style="margin-top:0;">The name of your lab's own account on this installation.
+    It is shown to your team and to the platform owner, never to other labs.</p>
+  <form method="post" action="{{ url_for('admin_rename_tenant') }}" style="display:flex; gap:10px; align-items:end;">
+    {{ csrf_field() }}
+    <div class="field" style="margin-bottom:0;">
+      <label for="f-name">Lab name</label>
+      <input id="f-name" type="text" name="name" value="{{ tenant.name if tenant else '' }}" required>
+    </div>
+    <button class="btn" type="submit">Save</button>
+  </form>
+</div>
+
+{% if pending %}
+<h2>Join requests <span class="badge b-warn">{{ pending|length }}</span></h2>
+<div class="card">
+  <p class="muted" style="margin-top:0;">These people entered your lab's join code. They can't log in or see any data
+    until you approve them. If you don't recognise someone, decline them.</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Username</th><th>Full name</th><th></th></tr></thead>
+    <tbody>
+      {% for u in pending %}
+      <tr>
+        <td>{{ u.username }}</td><td>{{ u.full_name or '' }}</td>
+        <td>
+          <form method="post" action="{{ url_for('admin_join_request', user_id=u.user_id, action='approve') }}" style="display:inline;">
+            {{ csrf_field() }}<button class="btn small" type="submit">Approve</button>
+          </form>
+          <form method="post" action="{{ url_for('admin_join_request', user_id=u.user_id, action='decline') }}" style="display:inline;"
+                data-confirm="Decline this request?">
+            {{ csrf_field() }}<button class="btn secondary small" type="submit">Decline</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endif %}
+
+{% set pw_requests = password_help_requests() %}
+{% if pw_requests %}
+<h2>Password help <span class="badge b-warn">{{ pw_requests|length }}</span></h2>
+<div class="card">
+  <p class="muted" style="margin-top:0;">These people asked for help with a forgotten password. Check it is really them,
+    then make a reset link and give it to them in person or by a message only they can read. You never see their new password.</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Username</th><th>Full name</th><th>Asked</th><th></th></tr></thead>
+    <tbody>
+      {% for r in pw_requests %}
+      <tr>
+        <td>{{ r.username }}</td><td>{{ r.full_name or '' }}</td><td>{{ r.requested_at.replace('T', ' ') }}</td>
+        <td>
+          <form method="post" action="{{ url_for('pwreset.admin_link', user_id=r.user_id) }}" style="display:inline;">
+            {{ csrf_field() }}<button class="btn small" type="submit">Make reset link</button>
+          </form>
+          <form method="post" action="{{ url_for('pwreset.admin_dismiss', request_id=r.request_id) }}" style="display:inline;"
+                data-confirm="Dismiss this request?">
+            {{ csrf_field() }}<button class="btn secondary small" type="submit">Dismiss</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endif %}
+
+<h2>Join code</h2>
+<div class="card">
+  <p class="muted" style="margin-top:0;">Give this code to people who should have an account in this lab. They enter
+    it on the <a href="{{ url_for('signup') }}">sign-up page</a> and choose a login, which works once you approve it
+    under Join requests above. An account on its own shows no records: people see only the projects they own or
+    are given access to with a project's code. You can also create accounts yourself under Users below.</p>
+  <p style="font-size:1.6em; letter-spacing:.15em; font-weight:700; margin:8px 0;">{{ join_code }}</p>
+  <form method="post" action="{{ url_for('admin_regenerate_join_code') }}"
+        data-confirm="Make a new code? The current one will stop working.">
+    {{ csrf_field() }}
+    <button class="btn secondary" type="submit">Make a new code</button>
+  </form>
+</div>
+
+<h2>Export</h2>
+<div class="card">
+  <p class="muted" style="margin-top:0;">A full copy of the catalog, any time. Account passwords are
+    never included in either export.</p>
+  <a class="btn" href="{{ url_for('export') }}">Download ZIP (CSVs)</a>
+  <a class="btn secondary" href="{{ url_for('export_xlsx') }}">Download Excel profile (.xlsx)</a>
+</div>
+
+<h2>Import</h2>
+<div class="card">
+  <p class="muted" style="margin-top:0;">Already have a list of strains, plasmids, primers or samples in Excel or CSV? Import it in one go
+    instead of adding records one at a time. You'll preview everything before anything is added.</p>
+  <a class="btn" href="{{ url_for('admin_import') }}">Import records from a file</a>
+</div>
+
+<h2>Custom fields</h2>
+<div class="card">
+  <p class="muted" style="margin-top:0;">Track anything your lab needs beyond the standard fields, such as
+    funding source, batch number, supplier lot, licence terms. Each field you add appears on every
+    record's add and edit form and on its page, whatever its type. For fields that belong to one kind of record, use <a href="{{ url_for('admin_record_types') }}">Record types</a>.</p>
+  {% if custom_fields %}
+  <div class="table-scroll"><table>
+    <thead><tr><th>Field</th><th>Type</th><th>Options</th><th></th></tr></thead>
+    <tbody>
+      {% for f in custom_fields %}
+      <tr>
+        <td>{{ f.name }}</td><td>{{ f.field_type }}</td><td class="muted">{{ f.choices|join(', ') }}</td>
+        <td>
+          <form method="post" action="{{ url_for('admin_delete_field', field_id=f.field_id) }}" style="display:inline;"
+                data-confirm="Remove this field and every value recorded for it?">
+            {{ csrf_field() }}
+            <button class="btn secondary small" type="submit">Remove</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+  {% endif %}
+  <form method="post" action="{{ url_for('admin_add_field') }}" style="display:flex; gap:10px; align-items:end; flex-wrap:wrap; margin-top:12px;">
+    {{ csrf_field() }}
+    <div class="field" style="margin-bottom:0;"><label for="f-name-2">Field name</label><input id="f-name-2" type="text" name="name" maxlength="60" required placeholder="e.g. Biosafety level"></div>
+    <div class="field" style="margin-bottom:0;"><label for="f-field-type">Type</label>
+      <select id="f-field-type" name="field_type">
+        <option value="text">Text</option><option value="number">Number</option>
+        <option value="date">Date</option><option value="choice">Pick from a list</option>
+      </select></div>
+    <div class="field" style="margin-bottom:0;"><label for="f-choices">List options (for "pick from a list")</label>
+      <input id="f-choices" type="text" name="choices" placeholder="BSL-1, BSL-2"></div>
+    <button class="btn" type="submit">Add field</button>
+  </form>
+</div>
+
+<h2>Users</h2>
+<div class="card">
+  <div class="table-scroll"><table>
+    <thead><tr><th>Username</th><th>Full name</th><th>Role</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+      {% for u in users %}
+      <tr>
+        <td>{{ u.username }}</td>
+        <td>{{ u.full_name or '' }}</td>
+        <td>{{ u.role }}</td>
+        <td>
+          {% if u.is_active %}<span class="badge b-good">active</span>
+          {% else %}<span class="badge b-muted">deactivated</span>{% endif %}
+        </td>
+        <td>
+          <form method="post" action="{{ url_for('admin_toggle_user', user_id=u.user_id) }}" style="display:inline;">
+            {{ csrf_field() }}
+            <button class="btn secondary small" type="submit">{{ 'Deactivate' if u.is_active else 'Reactivate' }}</button>
+          </form>
+          {% if u.is_active and u.user_id != current_user().user_id %}
+          <form method="post" action="{{ url_for('pwreset.admin_link', user_id=u.user_id) }}" style="display:inline;">
+            {{ csrf_field() }}<button class="btn secondary small" type="submit">Make reset link</button>
+          </form>
+          {% endif %}
+          <button class="btn secondary small" type="button" data-action="show" data-target="reset-{{ u.user_id }}" data-display="flex">Set password</button>
+          <form id="reset-{{ u.user_id }}" method="post" action="{{ url_for('admin_reset_password', user_id=u.user_id) }}"
+                style="display:none; gap:6px; margin-top:6px;">
+            {{ csrf_field() }}
+            <input type="password" name="password" placeholder="New password" aria-label="New password for {{ u.username }}" required style="padding:5px 9px; font-size:12.5px;">
+            <button class="btn small" type="submit">Set</button>
+          </form>
+          {% if u.totp_enabled %}
+          <form method="post" action="{{ url_for('signin.admin_two_factor_off', user_id=u.user_id) }}" style="display:inline;"
+                data-confirm="Switch two-step sign-in off for {{ u.username }}? Do this only when you are sure who is asking.">
+            {{ csrf_field() }}<button class="btn secondary small" type="submit">Switch off two-step</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+
+  <p class="muted small" style="margin:10px 0 0;">A reset link lets the person choose their own password, so nobody else
+    knows it. "Set password" is for when they are with you and cannot use a link.</p>
+  {% set resets = recent_password_resets() %}
+  {% if resets %}
+  <h3 style="margin-top:22px; font-size:14px;">Recent password resets</h3>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Account</th><th>How</th><th>When</th><th>Status</th></tr></thead>
+    <tbody>
+      {% for r in resets %}
+      <tr><td>{{ r.username }}</td><td>{{ r.how }}</td><td>{{ r.created_at }}</td>
+        <td><span class="badge {{ 'b-good' if r.state == 'used' else ('b-warn' if r.state == 'waiting' else 'b-muted') }}">{{ r.state }}</span></td></tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+  {% endif %}
+
+  <h3 style="margin-top:22px; font-size:14px;">Add an account</h3>
+  <form method="post" action="{{ url_for('admin_add_user') }}" class="field-row">
+    {{ csrf_field() }}
+    <div class="field">
+      <label for="f-username">Username</label>
+      <input id="f-username" type="text" name="username" required>
+    </div>
+    <div class="field">
+      <label for="f-full-name">Full name</label>
+      <input id="f-full-name" type="text" name="full_name">
+    </div>
+    <div class="field">
+      <label for="f-password">Password</label>
+      <input id="f-password" type="password" name="password" required>
+    </div>
+    <div class="field">
+      <label for="f-role">Role</label>
+      <select id="f-role" name="role">
+        {% for r in role_choices %}<option value="{{ r }}" {% if r=='user' %}selected{% endif %}>{{ r }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field" style="align-self:end;">
+      <button class="btn" type="submit">Add account</button>
+    </div>
+  </form>
+</div>
+
+<h2>Source labs</h2>
+<div class="card">
+  <p class="muted" style="margin-top:0;">The dropdown offered on "Add record" / "Edit" when
+    a sample's source is Lab. This is different from your own lab's account above: it is just
+    where a physical sample came from.</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Source lab name</th><th></th></tr></thead>
+    <tbody>
+      {% for lab in labs %}
+      <tr>
+        <td>{{ lab.name }}</td>
+        <td>
+          <form method="post" action="{{ url_for('admin_delete_lab', lab_id=lab.lab_id) }}" style="display:inline;"
+                data-confirm="Remove this source lab from the dropdown? Records already linked to it keep showing its name.">
+            {{ csrf_field() }}
+            <button class="btn secondary small" type="submit">Remove</button>
+          </form>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="2" class="muted">No source labs added yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+
+  <h3 style="margin-top:22px; font-size:14px;">Add a source lab</h3>
+  <form method="post" action="{{ url_for('admin_add_lab') }}" style="display:flex; gap:10px; align-items:end;">
+    {{ csrf_field() }}
+    <div class="field" style="margin-bottom:0;">
+      <label for="f-name-3">Source lab name</label>
+      <input id="f-name-3" type="text" name="name" required>
+    </div>
+    <button class="btn" type="submit">Add source lab</button>
+  </form>
+</div>
+{% endblock %}

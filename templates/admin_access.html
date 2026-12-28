@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Who can see what | {{ product_name }}{% endblock %}
+{% block content %}
+<p class="small muted" style="margin:0;"><a href="{{ url_for('admin_home') }}">&larr; Admin</a></p>
+<h1>Who can see what</h1>
+<p class="muted" style="max-width:760px;">Every project in the lab, who owns it and who has access. Lab administrators
+  ({% for a in admins %}{{ a.name }}{{ ', ' if not loop.last }}{% endfor %}) can open every project as well.
+  <a href="{{ url_for('admin_access', format='csv') }}">Download as a spreadsheet (CSV)</a></p>
+
+{% for item in projects %}
+{% set p = item.p %}
+<div class="card" style="margin-bottom:14px;">
+  <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline;">
+    <h2 style="margin:0;font-size:1.15rem;"><a href="{{ url_for('project_detail', project_id=p.project_id) }}">{{ p.name }}</a>
+      <span class="badge {{ 'b-good' if p.status=='active' else 'b-muted' }}">{{ p.status }}</span></h2>
+    <span class="muted small">{% if p.category %}{{ p.category }} &middot; {% endif %}{{ item.records }} record{{ 's' if item.records != 1 }}
+      &middot; access code {{ 'on' if p.access_code else 'off' }}</span>
+  </div>
+  <p class="small" style="margin:6px 0;">Owner:
+    {% if item.owner %}{{ item.owner.name }}{% if not item.owner.is_active %} <span class="badge b-bad">account deactivated</span>
+      <span class="muted">Open the project to hand it to someone else.</span>{% endif %}
+    {% else %}<span class="badge b-bad">nobody</span>{% endif %}</p>
+  <div class="table-scroll">
+  <table>
+    <tr><th>Person</th><th>Role</th><th>Access</th></tr>
+    {% for m in item.members %}
+    <tr><td>{{ m.name }} <span class="muted small">({{ m.username }})</span>{% if not m.is_active %} <span class="badge b-bad">deactivated</span>{% endif %}</td>
+      <td>{{ m.role }}</td>
+      <td>{% if m.status == 'pending' %}<span class="badge b-warn">asking</span>{% else %}active{% endif %}</td></tr>
+    {% else %}
+    <tr><td colspan="3" class="muted">No members.</td></tr>
+    {% endfor %}
+  </table>
+  </div>
+</div>
+{% else %}
+<p class="muted">No projects yet.</p>
+{% endfor %}
+
+<h2>Access history</h2>
+<div class="card">
+  {% if history %}
+  <ul class="history">
+    {% for h in history %}
+    <li><span class="muted small">{{ h.at }}</span> {{ h.actor_name or 'Someone' }} {{ h.verb }}{% if h.target_name and h.action not in ('requested', 'left', 'code_lockout') %} {{ h.target_name }}{% endif %}{% if h.project_name %} &middot; <em>{{ h.project_name }}</em>{% endif %}{% if h.detail %} <span class="muted">({{ h.detail }})</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="muted" style="margin:0;">Nothing recorded yet.</p>{% endif %}
+</div>
+{% endblock %}

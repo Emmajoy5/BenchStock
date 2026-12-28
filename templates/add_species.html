@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+{% from "_record_fields.html" import record_fields %}
+{% block title %}Add {{ rtype.label|in_sentence }} | {{ product_name }}{% endblock %}
+{% from "_storage_inputs.html" import storage_inputs %}
+{% block content %}
+{% macro v(name, default='') %}{{ form.get(name, default) if form else default }}{% endmacro %}
+<p class="small muted" style="margin:0;"><a href="{{ url_for('add_species', project=sel_project or None) }}">&larr; Choose another type</a></p>
+<h1>Add {{ "an" if rtype.label[0]|lower in "aeiou" else "a" }} {{ rtype.label|in_sentence }}</h1>
+{% if rtype.description %}<p class="muted">{{ rtype.description }}</p>{% endif %}
+<form method="post" class="card" enctype="multipart/form-data" action="{{ url_for('add_species') }}">
+  {{ csrf_field() }}
+  <input type="hidden" name="record_type" value="{{ rtype.key }}">
+
+  {% if rtype.naming == 'organism' %}
+  <h2 style="margin-top:0;">Taxonomy</h2>
+  <div class="field-row">
+    <div class="field"><label for="f-genus">Genus *</label><input id="f-genus" type="text" name="genus" required value="{{ v('genus') }}"></div>
+    <div class="field"><label for="f-species">Species *</label><input id="f-species" type="text" name="species" required value="{{ v('species') }}" placeholder="e.g. cerevisiae, or spp."></div>
+    <div class="field"><label for="f-strain">{{ rtype.strain_label or 'Strain' }}</label><input id="f-strain" type="text" name="strain" value="{{ v('strain') }}"></div>
+    <div class="field"><label for="f-ncbi">NCBI taxonomy ID</label><input id="f-ncbi" type="text" name="ncbi" value="{{ v('ncbi') }}"></div>
+  </div>
+  <div class="field"><label for="f-full-name">Display name (optional, defaults to Genus species)</label><input id="f-full-name" type="text" name="full_name" value="{{ v('full_name') }}" style="width:100%;"></div>
+  {% else %}
+  <div class="field" style="margin-top:0;"><label for="f-name">Name *</label><input id="f-name" type="text" name="name" required maxlength="200" value="{{ v('name') }}" style="width:100%;"
+    placeholder="{{ {'plasmid': 'e.g. pUC19-GFP', 'oligo': 'e.g. 16S-27F', 'cell_line': 'e.g. HEK293T', 'nucleic_acid': 'e.g. Soil plot 3 DNA', 'biological_sample': 'e.g. Leaf, plant 12, day 7', 'environmental_sample': 'e.g. Field A topsoil 0-10 cm'}.get(rtype.key, '') }}"></div>
+  {% endif %}
+
+  {% if rtype.fields %}
+  <h2>{{ rtype.label }} details</h2>
+  {% if rtype.mixs %}<p class="muted small" style="margin-top:0;">These are the MIxS fields NCBI asks for with a BioSample. Broad, local and medium are ENVO terms with their ID, for example "cropland biome [ENVO:01000245]". Write "not collected" or "not applicable" where a field does not apply.</p>{% endif %}
+  {{ record_fields(rtype, form=form) }}
+  {% endif %}
+
+  <h2>Project and notes</h2>
+  <div class="field-row">
+    <div class="field">
+      <label for="f-project-id">Project</label>
+      <select id="f-project-id" name="project_id" required>
+        {% for pr in projects %}<option value="{{ pr.project_id }}" {% if sel_project|string == pr.project_id|string or (not sel_project and projects|length == 1) %}selected{% endif %}>{{ pr.name }}</option>{% endfor %}
+      </select>
+    </div>
+    {% if rtype.microbe_tools %}
+    <div class="field">
+      <label for="f-collection-type">Collection type</label>
+      <select id="f-collection-type" name="collection_type">
+        {% for t in type_choices %}<option value="{{ t }}" {% if t == v('collection_type', 'library') %}selected{% endif %}>{{ t }}</option>{% endfor %}
+      </select>
+    </div>
+    {% endif %}
+    <div class="field"><label for="f-added-by">Added by</label><input id="f-added-by" type="text" name="added_by" value="{{ v('added_by') }}" placeholder="Your name"></div>
+  </div>
+  <div class="field"><label for="f-notes">Notes</label><textarea id="f-notes" name="notes" rows="2">{{ v('notes') }}</textarea></div>
+  <div class="field"><label for="f-tags">Tags (comma-separated)</label><input id="f-tags" type="text" name="tags" value="{{ v('tags') }}" style="width:100%;"></div>
+
+  {% if rtype.microbe_tools %}
+  <h2>Gram stain</h2>
+  <div class="field-row">
+    <div class="field">
+      <label for="f-gram-stain">Result</label>
+      <select id="f-gram-stain" name="gram_stain">
+        <option value="">Select</option>
+        {% for g in gram_choices %}<option value="{{ g }}" {% if v('gram_stain') == g %}selected{% endif %}>{{ g }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field"><label for="f-gram-image">Micrograph (optional)</label><input id="f-gram-image" type="file" name="gram_image" accept="image/*"></div>
+    <div class="field"><label for="f-gram-stain-date">Stain date</label><input id="f-gram-stain-date" type="text" class="date-input" name="gram_stain_date" value="{{ v('gram_stain_date', today) }}"></div>
+    <div class="field"><label for="f-gram-stain-time">Stain time</label><input id="f-gram-stain-time" type="time" name="gram_stain_time" value="{{ v('gram_stain_time') }}"></div>
+  </div>
+  {% endif %}
+
+  <h2>Data category, source and links</h2>
+  <div class="field-row">
+    <div class="field">
+      <label for="f-data-category">Data category</label>
+      <select id="f-data-category" name="data_category">
+        {% for key, label, hint in data_category_choices %}<option value="{{ key }}" {% if key == v('data_category', 'internal') %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+      <p class="muted small" style="margin:4px 0 0;">How carefully this record's data must be handled:
+        {% for key, label, hint in data_category_choices %}<strong>{{ label }}</strong>, {{ hint }}{{ '; ' if not loop.last else '.' }}{% endfor %}
+        Who can open the record is set by its project.</p>
+    </div>
+    <div class="field">
+      <label for="sample_source_type">Source</label>
+      <select name="sample_source_type" id="sample_source_type">
+        <option value="">Select</option>
+        {% for key, label in source_choices %}<option value="{{ key }}" {% if v('sample_source_type') == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field" id="sample_source_lab_field" style="display:none;">
+      <label for="f-sample-source-lab-id">Source lab</label>
+      <select id="f-sample-source-lab-id" name="sample_source_lab_id">
+        <option value="">Select a source lab</option>
+        {% for lab in labs %}<option value="{{ lab.lab_id }}" {% if v('sample_source_lab_id') == lab.lab_id|string %}selected{% endif %}>{{ lab.name }}</option>{% endfor %}
+      </select>
+      <p class="muted small" style="margin:4px 0 0;">Not in the list? An admin can add it under Admin &rarr; Source labs.</p>
+    </div>
+    <div class="field" id="sample_source_ref_field" style="display:none;">
+      <label for="f-sample-source-ref">Source details</label>
+      <input id="f-sample-source-ref" type="text" name="sample_source_ref" maxlength="300" value="{{ v('sample_source_ref') }}">
+    </div>
+  </div>
+  <div class="field-row">
+    <div class="field">
+      <label for="f-link-relation">Linked to another record (optional)</label>
+      <select id="f-link-relation" name="link_relation">
+        {% for key, words in relations.items() %}<option value="{{ key }}" {% if v('link_relation', 'isolated_from' if rtype.key == 'microbial_strain' else 'derived_from') == key %}selected{% endif %}>{{ words[0] }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="f-link-to">Record ID</label>
+      <input id="f-link-to" type="text" name="link_to" value="{{ v('link_to') }}" placeholder="e.g. BS-ENV-0004">
+      <p class="muted small" style="margin:4px 0 0;">For example the soil sample a strain was isolated from, or the strain a DNA extract was made from.</p>
+    </div>
+  </div>
+
+  <h2>Accession (optional)</h2>
+  <div class="field-row">
+    <div class="field"><label for="f-collection">Culture collection, stock centre or supplier</label><input id="f-collection" type="text" name="collection" value="{{ v('collection') }}" placeholder="e.g. NCYC, ATCC, Addgene"></div>
+    <div class="field"><label for="f-accession">Accession or catalogue number</label><input id="f-accession" type="text" name="accession" value="{{ v('accession') }}"></div>
+  </div>
+
+  <h2>Storage location *</h2>
+  <p class="muted small" style="margin-top:0;">Required, so this can be found again. Freezer or fridge and box are needed; the rest helps you find the exact tube.</p>
+  {{ storage_inputs(storage_choices(), form, required=True) }}
+  <div class="field-row">
+    <div class="field"><label for="f-storage-format">Format</label><input id="f-storage-format" type="text" name="storage_format" value="{{ v('storage_format') }}"
+      placeholder="{{ {'microbial_strain': 'Glycerol stock / slant / lyophilized', 'plant_line': 'Seed packet / tube', 'insect_stock': 'Vial / bottle', 'cell_line': 'Cryovial', 'plasmid': 'Miniprep / glycerol stock of host', 'oligo': 'Stock 100 µM / working 10 µM', 'nucleic_acid': 'Tube / plate'}.get(rtype.key, 'Tube, bag, bottle...') }}"></div>
+    <div class="field"><label for="f-storage-temp-c">Storage temp &deg;C</label><input id="f-storage-temp-c" type="text" name="storage_temp_c" value="{{ v('storage_temp_c') }}" placeholder="e.g. -80"></div>
+    <div class="field"><label for="f-date-stored">Date stored</label><input id="f-date-stored" type="text" class="date-input" name="date_stored" value="{{ v('date_stored', today) }}"></div>
+    <div class="field"><label for="f-storage-location">Other location notes</label><input id="f-storage-location" type="text" name="storage_location" value="{{ v('storage_location') }}" placeholder="Anything that doesn't fit above"></div>
+  </div>
+
+  {% include "_custom_inputs.html" %}
+
+  {% if rtype.microbe_tools %}
+  <h2>Viability monitoring</h2>
+  <div class="field-row">
+    <div class="field">
+      <label for="f-viability-category">Category</label>
+      <select id="f-viability-category" name="viability_category">
+        {% for c in viability_choices %}<option value="{{ c }}" {% if c == v('viability_category', 'unknown') %}selected{% endif %}>{{ c }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field"><label for="f-revival-interval-days">Revival interval (days, if periodic)</label><input id="f-revival-interval-days" type="number" name="revival_interval_days" min="1" value="{{ v('revival_interval_days') }}"></div>
+    <div class="field"><label for="f-revival-baseline">Last check before this app</label><input id="f-revival-baseline" type="text" class="date-input" name="revival_baseline_date" value="{{ v('revival_baseline_date') }}">
+      <p class="muted small" style="margin:4px 0 0;">If it was last checked before being added here. Otherwise the due date counts from the date stored.</p></div>
+  </div>
+  {% elif rtype.schedule %}
+  <h2>Maintenance</h2>
+  <div class="field-row">
+    <div class="field"><label for="f-revival-interval-days">{{ rtype.schedule[0] }} every (days)</label>
+      <input id="f-revival-interval-days" type="number" name="revival_interval_days" min="1" value="{{ v('revival_interval_days', rtype.schedule[1] or '') }}">
+      <p class="muted small" style="margin:4px 0 0;">Leave empty if it is not done on a schedule. Records that are due show on the home page.</p></div>
+    <div class="field"><label for="f-revival-baseline">Last {{ rtype.schedule[0]|lower }} before this app</label><input id="f-revival-baseline" type="text" class="date-input" name="revival_baseline_date" value="{{ v('revival_baseline_date') }}">
+      <p class="muted small" style="margin:4px 0 0;">If it was last checked before being added here. Otherwise the due date counts from the date stored.</p></div>
+  </div>
+  {% endif %}
+
+  {# Brewing relevance was removed in 5.7: the tool is not specific to brewing, and a
+     yeast attenuation range meant nothing to a plant or insect collection. Records
+     already holding these values keep them in the database and in the data export. #}
+
+  <button class="btn" type="submit">Add {{ rtype.label|in_sentence }}</button>
+</form>
+<script nonce="{{ csp_nonce() }}">
+  var SOURCE_HINTS = {{ source_hints|tojson }};
+  function toggleSampleSource() {
+    var val = document.getElementById('sample_source_type').value;
+    document.getElementById('sample_source_lab_field').style.display = (val === 'lab') ? '' : 'none';
+    document.getElementById('sample_source_ref_field').style.display = (val && val !== 'lab') ? '' : 'none';
+    var ref = document.querySelector('input[name=sample_source_ref]');
+    if (ref) ref.placeholder = SOURCE_HINTS[val] || '';
+  }
+  document.getElementById('sample_source_type').addEventListener('change', toggleSampleSource);
+  toggleSampleSource();
+</script>
+{% endblock %}

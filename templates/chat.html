@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Ask AI | {{ product_name }}{% endblock %}
+{% block content %}
+<h1>Ask about the collection</h1>
+<p class="muted">Ask open-ended questions, for example "which records are overdue for revival this
+  week?", "tell me about our Lactobacillus isolates", "which boxes are nearly full?" Answers are
+  worked out from your own catalogue, not guessed.</p>
+<p class="muted">This is the one part of {{ product_name }} that uses a service outside the lab: the
+  question and the catalogue text needed to answer it are sent to Anthropic. Everything else works
+  with no network at all.</p>
+
+{% if not ai_enabled %}
+<div class="card">
+  <p style="margin:0 0 6px;"><b>AI chat is off.</b></p>
+  <p class="muted" style="margin:0;">It is off unless the lab supplies an Anthropic API key of its
+    own, bought from Anthropic at <code>console.anthropic.com</code> and paid for by the lab. Put it
+    in <code>ANTHROPIC_API_KEY</code> in the environment or the <code>.env</code> file and restart.
+    Nothing else in {{ product_name }} needs it, and nothing else sends anything out of the lab.</p>
+</div>
+{% endif %}
+
+<div class="card">
+  {% if history %}
+    <div style="display:flex;flex-direction:column;gap:14px;margin-bottom:16px;">
+    {% for m in history %}
+      {% if m.role == 'user' %}
+      <div style="align-self:flex-end;max-width:80%;background:var(--accent-dim);color:#fff;border-radius:12px 12px 2px 12px;padding:10px 14px;">
+        {{ m.content }}
+      </div>
+      {% else %}
+      <div style="align-self:flex-start;max-width:80%;background:#fff;border:1px solid var(--line);border-radius:12px 12px 12px 2px;padding:10px 14px;white-space:pre-wrap;">
+        {{ m.content }}
+      </div>
+      {% endif %}
+    {% endfor %}
+    </div>
+    <form method="post" action="{{ url_for('ai_chat_clear') }}" style="margin-bottom:14px;">
+      {{ csrf_field() }}
+      <button class="btn secondary small" type="submit">Clear conversation</button>
+    </form>
+  {% else %}
+    <p class="muted small">No messages yet. Ask something below.</p>
+  {% endif %}
+
+  <form method="post" action="{{ url_for('ai_chat') }}" style="display:flex;gap:10px;">
+    {{ csrf_field() }}
+    <input type="text" name="question" placeholder="Ask a question about the collection..."
+           style="flex:1;" {% if not ai_enabled %}disabled{% endif %} autofocus>
+    <button class="btn" type="submit" {% if not ai_enabled %}disabled{% endif %}>Ask</button>
+  </form>
+</div>
+{% endblock %}
