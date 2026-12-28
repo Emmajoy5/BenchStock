@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Feedback | BenchStock</title>
+<link rel="manifest" href="#" data-gone="/manifest.json">
+<link rel="icon" href="static/icon-32.png">
+<link rel="apple-touch-icon" href="static/icon-192.png">
+<meta name="theme-color" content="#ffffff">
+<style>
+  :root {
+    --bg:#ffffff; --card:#f6f8fb; --line:#dfe5ee; --text:#172033;
+    --muted:#5b6679; --accent:#0e7490; --accent-dim:#0e7490;
+    --good:#15803d; --warn:#b45309; --bad:#dc2626;
+  }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  body {
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.5;
+  }
+  a { color:var(--accent); text-decoration:none; }
+  a:hover { text-decoration:underline; }
+
+  nav { display:flex; align-items:center; gap:18px; padding:12px 24px; border-bottom:1px solid var(--line);
+        position:sticky; top:0; background:rgba(255,255,255,.92); backdrop-filter:blur(6px); z-index:10; flex-wrap:wrap; }
+  nav .brand { display:flex; align-items:center; gap:10px; font-weight:700; font-size:16px; color:var(--text); }
+  nav .brand img { height:30px; width:auto; display:block; }
+  nav .links { display:flex; gap:16px; margin-left:auto; flex-wrap:wrap; font-size:14px; }
+  nav .links a { color:var(--muted); }
+  nav .links a:hover { color:var(--text); }
+
+  main { max-width:1200px; margin:0 auto; padding:24px; }
+
+  .flash { background:#ecfdf3; border:1px solid var(--good); color:#14532d; border-radius:10px;
+           padding:10px 16px; margin:0 0 18px; font-size:14px; }
+
+  h1 { font-size:26px; margin:0 0 6px; }
+  h2 { font-size:19px; margin:28px 0 10px; }
+  .muted { color:var(--muted); }
+  .small { font-size:12.5px; }
+
+  .btn { display:inline-block; background:var(--accent-dim); color:#fff; border:none; border-radius:8px;
+         padding:9px 16px; font-size:14px; cursor:pointer; text-decoration:none; }
+  .btn:hover { background:#155e75; text-decoration:none; }
+  .btn.secondary { background:transparent; border:1px solid var(--line); color:var(--text); }
+  .btn.secondary:hover { border-color:var(--accent); }
+  .btn.danger { background:transparent; border:1px solid var(--bad); color:var(--bad); }
+  .btn.danger:hover { background:rgba(220,38,38,.08); }
+  .btn.small { padding:5px 11px; font-size:12.5px; }
+
+  input, select, textarea { background:#fff; color-scheme:light; border:1px solid #cbd3e0; color:var(--text);
+                  border-radius:8px; padding:9px 12px; font-size:14px; font-family:inherit; }
+  textarea { width:100%; resize:vertical; }
+  label { display:block; font-size:12.5px; color:var(--muted); margin:0 0 4px; }
+  .field { margin-bottom:14px; }
+  .mono, pre.seq { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+  pre.seq { white-space:pre-wrap; word-break:break-all; font-size:12px; background:var(--bg); border:1px solid var(--line);
+            border-radius:8px; padding:10px; max-height:220px; overflow:auto; margin:8px 0; }
+  .plasmid-map-wrap { max-width:640px; margin:10px auto; }
+  .plasmid-map-wrap svg { width:100%; height:auto; }
+  .type-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:12px; }
+  .type-card { display:flex; flex-direction:column; gap:4px; text-decoration:none; color:var(--text); }
+  .type-card:hover, .type-card:focus { border-color:var(--accent); }
+  .field-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px; }
+
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px 20px; margin-bottom:18px; }
+
+  table { width:100%; border-collapse:collapse; font-size:13.5px; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); }
+  th { color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.03em; }
+
+  .badge { font-size:11px; font-weight:600; border-radius:6px; padding:2px 8px; display:inline-block; }
+  table.changes { width:auto; margin-top:4px; }
+  table.changes th, table.changes td { border:0; padding:1px 10px 1px 0; vertical-align:top; overflow-wrap:anywhere; }
+  table.history td { overflow-wrap:anywhere; }
+  table.changes td.fname { font-weight:600; color:var(--muted); font-size:12px; }
+  table.changes .was { color:var(--muted); text-decoration:line-through; }
+  tr.voided td { text-decoration:line-through; }
+  tr.voided td:last-child { text-decoration:none; }
+  .b-good { background:rgba(21,128,61,.12); color:var(--good); }
+  .b-warn { background:rgba(245,158,11,.18); color:var(--warn); }
+  .b-bad  { background:rgba(220,38,38,.12); color:var(--bad); }
+  .b-muted{ background:#e9edf4; color:#5b6679; }
+  .table-scroll { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  .pager { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:10px 0; }
+  ul.history { list-style:none; margin:0; padding:0; }
+  ul.history li { padding:6px 0; border-bottom:1px solid var(--line); font-size:13.5px; }
+  ul.history li:last-child { border-bottom:0; }
+
+  .tag { display:inline-block; background:#e9edf4; color:#3f4a5e; border-radius:6px; padding:2px 9px; font-size:12px; margin:2px 4px 0 0; }
+
+  footer { max-width:1200px; margin:40px auto 30px; padding:0 24px; color:var(--muted); font-size:12px; }
+
+  /* Hero + tile grid (landing page) */
+  .hero { display:flex; align-items:center; gap:36px; padding:36px 0 30px; flex-wrap:wrap; }
+  .hero img.hero-logo { width:140px; height:auto; flex-shrink:0; }
+  .hero h1 { font-size:clamp(26px,4vw,38px); margin:0 0 10px; }
+  .hero p { color:var(--muted); font-size:15.5px; max-width:56ch; margin:0; }
+  .stat-row { display:flex; gap:28px; margin-top:22px; flex-wrap:wrap; }
+  .stat b { display:block; font-size:26px; color:var(--accent); }
+  .stat span { color:var(--muted); font-size:12.5px; }
+
+  .tile-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:16px; margin:22px 0; }
+  .tile { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px; display:block; color:var(--text); }
+  .tile:hover { border-color:var(--accent); text-decoration:none; }
+  .tile .tile-icon { font-size:26px; margin-bottom:10px; display:block; }
+  .tile h3 { margin:0 0 6px; font-size:15.5px; }
+  .tile p { margin:0; color:var(--muted); font-size:13px; }
+
+  select, input, textarea { max-width:100%; }
+  .field { min-width:0; }
+  /* On a phone the things people do standing at the bench sit in a bar at the
+     bottom of the screen, within reach of a thumb, instead of inside a nav that
+     has to be scrolled to. Scanning belongs here above all: it is what somebody
+     does with one hand while the other holds a box. */
+  .thumbbar { display:none; }
+  @media (max-width:640px) {
+    nav .links { width:100%; justify-content:flex-start; margin-left:0; }
+    .thumbbar { display:flex; position:fixed; left:0; right:0; bottom:0; z-index:40;
+                background:var(--card); border-top:1px solid var(--line);
+                padding-bottom:env(safe-area-inset-bottom, 0px); }
+    .thumbbar a { flex:1; display:flex; flex-direction:column; align-items:center; gap:3px;
+                  padding:9px 4px 7px; font-size:11px; color:var(--muted); text-align:center;
+                  min-width:0; }
+    .thumbbar a:hover, .thumbbar a:focus { text-decoration:none; }
+    .thumbbar a.on { color:var(--accent); }
+    .thumbbar svg { width:21px; height:21px; }
+    body { padding-bottom:62px; }     /* room for the bar */
+    /* Tables marked "stack" become one card per row on a phone, each cell
+       labelled from its data-label attribute. */
+    table.stack, table.stack tbody, table.stack tr, table.stack td { display:block; width:100%; }
+    table.stack tr:first-child:has(th), table.stack thead { display:none; }
+    table.stack tr { border-bottom:1px solid var(--line); padding:8px 12px; }
+    table.stack td { border:0; padding:3px 0; }
+    table.stack td[data-label]::before { content:attr(data-label) ": "; color:var(--muted); font-size:12px; }
+    table.stack td:empty { display:none; }
+    table.stack form { display:inline-flex !important; gap:6px; flex-wrap:wrap; margin:2px 0; }
+  }
+
+  /* Calendar date-picker (static/calendar-picker.js) -- every date field in
+     the app auto-enhances via input.date-input, instead of the browser's
+     own date popup (which can ignore the app theme on some platforms). */
+  .cal-field { position:relative; display:block; }
+  .cal-field input.date-input { width:100%; padding-right:32px; }
+  .cal-icon { position:absolute; right:9px; top:50%; transform:translateY(-50%);
+              pointer-events:none; font-size:13px; opacity:.75; }
+  .cal-popup { background:var(--card); border:1px solid var(--line); border-radius:10px;
+               padding:10px; box-shadow:0 10px 28px rgba(23,32,51,.18); z-index:1000;
+               width:236px; font-size:13px; }
+  .cal-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+  .cal-label { font-weight:600; font-size:13px; }
+  .cal-nav { background:transparent; border:1px solid var(--line); color:var(--text);
+             border-radius:6px; width:26px; height:26px; cursor:pointer; font-size:15px;
+             line-height:1; padding:0; }
+  .cal-nav:hover { border-color:var(--accent); color:var(--accent); }
+  .cal-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:2px; }
+  .cal-dow { text-align:center; color:var(--muted); font-size:10.5px; padding:4px 0; }
+  .cal-day { background:transparent; border:none; color:var(--text); border-radius:6px;
+             padding:6px 0; cursor:pointer; font-size:12.5px; }
+  .cal-day:hover { background:rgba(14,116,144,.12); }
+  .cal-today { box-shadow:inset 0 0 0 1px var(--accent); }
+  .cal-selected { background:var(--accent-dim); color:#fff; }
+  .cal-footer { display:flex; justify-content:space-between; margin-top:8px; padding-top:8px;
+                border-top:1px solid var(--line); }
+  .cal-link { background:transparent; border:none; color:var(--accent); cursor:pointer;
+              font-size:12px; padding:2px 4px; }
+  .cal-link:hover { text-decoration:underline; }
+</style>
+</head>
+<body><div style="background:#1f3a5f;color:#fff;padding:9px 16px;font-size:14px;text-align:center;">
+  A saved copy of a working installation, for looking around. Nothing here can be changed or saved.
+  <a href="https://github.com/Emmajoy5/BenchStock" style="color:#cfe3ff;">Get the software</a> to run your own.
+</div>
+
+<nav>
+  <a class="brand" href="index.html">
+    <img src="static/logo-sm.png" alt="BenchStock logo">
+    BenchStock
+  </a>
+  <div class="links">
+    
+    <a href="catalog.html">Catalog</a>
+    <a href="projects.html">Projects</a>
+    <a href="species/new.html">Add record</a>
+    <a href="storage.html">Storage</a>
+    <a href="scan.html">Scan</a>
+    <a href="sequence-search.html">Sequence search</a>
+    <a href="sequences.html">Sequencing</a>
+    <a href="upload.html">Upload photo</a>
+    
+    <a href="connect.html">Phone</a>
+    
+    <span style="color:#9aa3ad;" title="Not in this saved copy">Export</span>
+    <a href="admin.html">Admin</a>
+    
+    
+    <span class="muted small">Demo Lab &middot; <span style="color:#9aa3ad;" title="Not in this saved copy">demo</span> (admin)</span>
+    <span style="color:#9aa3ad;" title="Not in this saved copy">Log out</span>
+    
+  </div>
+</nav>
+
+
+<div class="thumbbar" role="navigation" aria-label="Quick actions">
+  <a href="index.html" class="">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7"/><path d="M6 10v9h12v-9"/></svg>
+    Home</a>
+  <a href="scan.html" class="">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16M4 12h16"/></svg>
+    Scan</a>
+  <a href="catalog.html" class="">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+    Search</a>
+  <a href="species/new.html" class="">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+    Add</a>
+  <a href="storage.html" class="">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/></svg>
+    Storage</a>
+</div>
+
+<main>
+  
+    
+  
+  
+<style>
+  .qsection { margin-top: 18px; }
+  .qsection > h2 { margin: 0 0 4px; }
+  .likert-row { display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap;
+                padding:9px 0; border-top:1px solid var(--line); }
+  .likert-row:first-of-type { border-top:none; }
+  .likert-row .stmt { flex:1 1 320px; }
+  .likert-opts { display:flex; gap:6px; }
+  .likert-opts label { display:flex; flex-direction:column; align-items:center; font-size:12px; cursor:pointer;
+                       min-width:34px; padding:3px 4px; border-radius:6px; }
+  .likert-opts input { margin:2px 0 0; }
+  .scale-note { display:flex; justify-content:space-between; font-size:12px; margin:4px 0 8px; }
+  .checks { display:flex; flex-wrap:wrap; gap:6px 18px; }
+  .checks label { font-weight:400; display:flex; align-items:center; gap:6px; cursor:pointer; }
+  .qnav { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:13px; margin:0 0 6px; }
+  table.feat { width:100%; border-collapse:collapse; }
+  table.feat td { padding:7px 6px; border-top:1px solid var(--line); vertical-align:middle; }
+  table.feat td:first-child { width:55%; }
+</style>
+
+<h1>Feedback and evaluation</h1>
+<p class="muted" style="max-width:760px;">Only the first two questions are required. The rest is optional and takes about
+  eight minutes in all, and you can skip any part. Answers help improve the app and, if you agree below, support
+  published research on it. Everything stays in your own lab's database. Your name and email are never published.</p>
+<p class="qnav">
+  <a href="#overall-quick">Quick start</a>
+  <a href="#about">A. About you and your lab</a><a href="#before">B. Before and after</a><a href="#impact">C. What the app caught, and how it behaved</a><a href="#features">D. How useful was each feature?</a><a href="#sus">E. Usability scale</a><a href="#overall">F. Overall</a>
+  <a href="#consent">Consent</a>
+</p>
+
+
+
+<form method="post" action="feedback.html">
+  <input type="hidden" name="csrf_token" value="">
+
+  <div class="card qsection" id="overall-quick">
+    <h2>Quick start</h2>
+    <div class="field">
+      <label for="f-rating">Overall, how would you rate the app? *</label>
+      <select id="f-rating" name="rating" required>
+        <option value="">Select a rating</option>
+        
+        <option value="5" >5 (Excellent)</option>
+        
+        <option value="4" >4 (Good)</option>
+        
+        <option value="3" >3 (OK)</option>
+        
+        <option value="2" >2 (Poor)</option>
+        
+        <option value="1" >1 (Very poor)</option>
+        
+      </select>
+    </div>
+    <div class="field">
+      <label for="f-ease">How easy was it to do what you came to do today? *</label>
+      <select id="f-ease" name="ease" required>
+        <option value="">Select one</option>
+        
+        <option value="very_easy" >Very easy</option>
+        
+        <option value="easy" >Easy</option>
+        
+        <option value="ok" >OK</option>
+        
+        <option value="difficult" >Difficult</option>
+        
+        <option value="very_difficult" >Very difficult</option>
+        
+      </select>
+    </div>
+    <div class="field">
+      <label for="f-most-used">Which feature do you use most?</label>
+      <select id="f-most-used" name="most_used">
+        <option value="">No particular feature</option>
+        
+        <option value="catalog" >Strain catalog and search</option>
+        
+        <option value="upload_3d" >Plate upload and 3D models</option>
+        
+        <option value="viability" >Viability and revival tracking</option>
+        
+        <option value="gram_stain" >Gram stain tracking</option>
+        
+        <option value="export" >Data export</option>
+        
+        <option value="ai_search" >Ask AI and AI search</option>
+        
+        <option value="other" >Something else</option>
+        
+      </select>
+    </div>
+    <div class="field">
+      <label for="f-improvement">What is one thing that would make this more useful for you?</label>
+      <textarea id="f-improvement" name="improvement" rows="3" maxlength="2000" placeholder="A missing feature, something confusing, anything."></textarea>
+    </div>
+  </div>
+
+  
+  <div class="card qsection" id="about">
+    <h2>A. About you and your lab</h2>
+    <p class="muted small" style="margin-top:0;">Skip anything you prefer not to answer.</p>
+
+    
+      
+  
+  <div class="field">
+    <label for="q_role">Your main role</label>
+    
+    
+      <select id="q_role" name="role">
+        <option value="">Choose one</option>
+        <option value="lab_technician" >Lab technician</option><option value="quality_control_analyst" >Quality control analyst</option><option value="lab_manager" >Lab manager</option><option value="researcher_or_scientist" >Researcher or scientist</option><option value="student" >Student</option><option value="brewer_or_production_staff" >Brewer or production staff</option><option value="other" >Other</option>
+      </select>
+    
+  </div>
+
+  
+  <div class="field">
+    <label for="q_experience">Years of experience working with microbial cultures</label>
+    
+    
+      <select id="q_experience" name="experience">
+        <option value="">Choose one</option>
+        <option value="less_than_1_year" >Less than 1 year</option><option value="1_to_3_years" >1 to 3 years</option><option value="4_to_10_years" >4 to 10 years</option><option value="more_than_10_years" >More than 10 years</option>
+      </select>
+    
+  </div>
+
+  
+  <div class="field">
+    <label for="q_lab_type">Type of lab</label>
+    
+    
+      <select id="q_lab_type" name="lab_type">
+        <option value="">Choose one</option>
+        <option value="brewery_or_beverage_quality_control" >Brewery or beverage quality control</option><option value="academic_research" >Academic research</option><option value="teaching_lab" >Teaching lab</option><option value="other_industry_lab" >Other industry lab</option><option value="culture_collection_or_biobank" >Culture collection or biobank</option><option value="other" >Other</option>
+      </select>
+    
+  </div>
+
+  
+  <div class="field">
+    <label for="q_collection_size">Roughly how many strains does your lab keep?</label>
+    
+    
+      <select id="q_collection_size" name="collection_size">
+        <option value="">Choose one</option>
+        <option value="fewer_than_50" >Fewer than 50</option><option value="50_to_199" >50 to 199</option><option value="200_to_999" >200 to 999</option><option value="1000_or_more" >1000 or more</option>
+      </select>
+    
+  </div>
+
+  
+  <div class="field">
+    <label for="q_team_size">How many people in your lab use this app?</label>
+    
+    
+      <select id="q_team_size" name="team_size">
+        <option value="">Choose one</option>
+        <option value="just_me" >Just me</option><option value="2_to_5" >2 to 5</option><option value="6_to_15" >6 to 15</option><option value="more_than_15" >More than 15</option>
+      </select>
+    
+  </div>
+
+  
+  <div class="field">
+    <label for="q_usage_duration">How long have you used it?</label>
+    
+    
+      <select id="q_usage_duration" name="usage_duration">
+        <option value="">Choose one</option>
+        <option value="less_than_1_week" >Less than 1 week</option><option value="1_to_4_weeks" >1 to 4 weeks</option><option value="1_to_3_months" >1 to 3 months</option><option value="more_than_3_months" >More than 3 months</option>
+      </select>
+    
+  </div>
+
+  
+  <div class="field">
+    <label for="q_usage_frequency">How often do you use it?</label>
+    
+    
+      <select id="q_usage_frequency" name="usage_frequency">
+        <option value="">Choose one</option>
+        <option value="every_day" >Every day</option><option value="every_week" >Every week</option><option value="every_month" >Every month</option><option value="rarely" >Rarely</option>
+      </select>
+    
+  </div>
+
+  
+  <div class="field">
+    <label for="q_devices">Which devices do you use it on? (tick all that apply)</label>
+    
+    
+      <div class="checks">
+        
+        <label><input type="checkbox" name="devices" value="desktop_or_laptop" > Desktop or laptop</label>
+        
+        <label><input type="checkbox" name="devices" value="phone" > Phone</label>
+        
+        <label><input type="checkbox" name="devices" value="tablet" > Tablet</label>
+        
+      </div>
+    
+  </div>
+
+    
+  </div>
+  
+  <div class="card qsection" id="before">
+    <h2>B. Before and after</h2>
+    <p class="muted small" style="margin-top:0;">How you kept track of cultures before, and what has changed. Honest estimates are fine. Leave a box empty if you do not know.</p>
+
+    
+      
+  
+  <div class="field">
+    <label for="q_previous_methods">How did you keep track of cultures before? (tick all that apply)</label>
+    
+    
+      <div class="checks">
+        
+        <label><input type="checkbox" name="previous_methods" value="paper_notebook_or_labels" > Paper notebook or labels</label>
+        
+        <label><input type="checkbox" name="previous_methods" value="a_spreadsheet" > A spreadsheet</label>
+        
+        <label><input type="checkbox" name="previous_methods" value="another_software_package" > Another software package</label>
+        
+        <label><input type="checkbox" name="previous_methods" value="memory_and_informal_notes" > Memory and informal notes</label>
+        
+        <label><input type="checkbox" name="previous_methods" value="nothing_organised" > Nothing organised</label>
+        
+      </div>
+    
+  </div>
+
+  
+  <div class="field">
+    <label for="q_prev_find_min">Before: minutes it usually took to find one specific strain <span class="muted small">(minutes)</span></label>
+    
+    
+      <input id="q_prev_find_min" type="text" inputmode="decimal" name="prev_find_min" value="" style="max-width:160px;">
+    
+  </div>
+
+  
+  <div class="field">
+    <label for="q_now_find_min">Now: minutes it usually takes to find one specific strain <span class="muted small">(minutes)</span></label>
+    
+    
+      <input id="q_now_find_min" type="text" inputmode="decimal" name="now_find_min" value="" style="max-width:160px;">
+    
+  </div>
+
+  
+  <div class="field">
+    <label for="q_prev_entry_min">Before: minutes it took to record one new strain <span class="muted small">(minutes)</span></label>
+    
+    
+      <input id="q_prev_entry_min" type="text" inputmode="decimal" name="prev_entry_min" value="" style="max-width:160px;">
+    
+  </div>
+
+  
+  <div class="field">
+    <label for="q_now_entry_min">Now: minutes it takes to record one new strain <span class="muted small">(minutes)</span></label>
+    
+    
+      <input id="q_now_entry_min" type="text" inputmode="decimal" name="now_entry_min" value="" style="max-width:160px;">
+    
+  </div>
+
+  
+  <div class="field">
+    <label for="q_hours_saved_week">Hours per week the app saves your lab (enter 0 if none) <span class="muted small">(hours per week)</span></label>
+    
+    
+      <input id="q_hours_saved_week" type="text" inputmode="decimal" name="hours_saved_week" value="" style="max-width:160px;">
+    
+  </div>
+
+    
+  </div>
+  
+  <div class="card qsection" id="impact">
+    <h2>C. What the app caught, and how it behaved</h2>
+    <p class="muted small" style="margin-top:0;">Think about the time you have used it. Whole numbers, or leave empty if you do not know.</p>
+
+    
+      
+  
+  <div class="field">
+    <label for="q_mixups_caught">Times the app showed a tube that was missing, misplaced or booked in the same position as another <span class="muted small">(times)</span></label>
+    
+    
+      <input id="q_mixups_caught" type="text" inputmode="decimal" name="mixups_caught" value="" style="max-width:160px;">
+    
+  </div>
+
+  
+  <div class="field">
+    <label for="q_overdue_caught">Cultures you found were overdue for revival because of the app <span class="muted small">(cultures)</span></label>
+    
+    
+      <input id="q_overdue_caught" type="text" inputmode="decimal" name="overdue_caught" value="" style="max-width:160px;">
+    
+  </div>
+
+  
+  <div class="field">
+    <label for="q_found_lost">Strains you could not find before and have now found by recording their location <span class="muted small">(strains)</span></label>
+    
+    
+      <input id="q_found_lost" type="text" inputmode="decimal" name="found_lost" value="" style="max-width:160px;">
+    
+  </div>
+
+  
+  <div class="field">
+    <label for="q_speed">The app was fast enough for my work</label>
+    
+    
+      <div class="likert-opts" style="justify-content:flex-start;">
+        <label><span>1</span><input type="radio" name="speed" value="1" ></label><label><span>2</span><input type="radio" name="speed" value="2" ></label><label><span>3</span><input type="radio" name="speed" value="3" ></label><label><span>4</span><input type="radio" name="speed" value="4" ></label><label><span>5</span><input type="radio" name="speed" value="5" ></label>
+      </div>
+      <div class="scale-note muted" style="max-width:240px;"><span>Strongly disagree</span><span>Strongly agree</span></div>
+    
+  </div>
+
+  
+  <div class="field">
+    <label for="q_errors_seen">How often did you see an error message or a page that would not open?</label>
+    
+    
+      <select id="q_errors_seen" name="errors_seen">
+        <option value="">Choose one</option>
+        <option value="never" >Never</option><option value="once_or_twice" >Once or twice</option><option value="several_times" >Several times</option><option value="often" >Often</option>
+      </select>
+    
+  </div>
+
+  
+  <div class="field">
+    <label for="q_data_problem">Did the app ever lose or wrongly change data you had entered?</label>
+    
+    
+      <select id="q_data_problem" name="data_problem">
+        <option value="">Choose one</option>
+        <option value="no" >No</option><option value="yes_once" >Yes, once</option><option value="yes_more_than_once" >Yes, more than once</option>
+      </select>
+    
+  </div>
+
+  
+  <div class="field">
+    <label for="q_problem_details">If anything went wrong, what happened?</label>
+    <div class="muted small" style="margin-bottom:3px;">What you were doing, what you expected, what you saw.</div>
+    
+      <textarea id="q_problem_details" name="problem_details" rows="3" maxlength="2000"></textarea>
+    
+  </div>
+
+    
+  </div>
+  
+  <div class="card qsection" id="features">
+    <h2>D. How useful was each feature?</h2>
+    <p class="muted small" style="margin-top:0;">Choose &#34;Did not use&#34; for anything you have not tried.</p>
+
+    
+      <table class="feat">
+        
+        <tr>
+          <td><label for="q_f_catalog" style="font-weight:400;">Strain catalog and search</label></td>
+          <td>
+            <select id="q_f_catalog" name="f_catalog">
+              <option value="">Choose</option>
+              <option value="not_used" >Did not use</option><option value="1" >1 Not useful</option><option value="2" >2</option><option value="3" >3 Somewhat useful</option><option value="4" >4</option><option value="5" >5 Very useful</option>
+            </select>
+          </td>
+        </tr>
+        
+        <tr>
+          <td><label for="q_f_species" style="font-weight:400;">Strain pages (details, accessions, tags)</label></td>
+          <td>
+            <select id="q_f_species" name="f_species">
+              <option value="">Choose</option>
+              <option value="not_used" >Did not use</option><option value="1" >1 Not useful</option><option value="2" >2</option><option value="3" >3 Somewhat useful</option><option value="4" >4</option><option value="5" >5 Very useful</option>
+            </select>
+          </td>
+        </tr>
+        
+        <tr>
+          <td><label for="q_f_storage" style="font-weight:400;">Storage location and storage map</label></td>
+          <td>
+            <select id="q_f_storage" name="f_storage">
+              <option value="">Choose</option>
+              <option value="not_used" >Did not use</option><option value="1" >1 Not useful</option><option value="2" >2</option><option value="3" >3 Somewhat useful</option><option value="4" >4</option><option value="5" >5 Very useful</option>
+            </select>
+          </td>
+        </tr>
+        
+        <tr>
+          <td><label for="q_f_labels" style="font-weight:400;">Printed QR labels</label></td>
+          <td>
+            <select id="q_f_labels" name="f_labels">
+              <option value="">Choose</option>
+              <option value="not_used" >Did not use</option><option value="1" >1 Not useful</option><option value="2" >2</option><option value="3" >3 Somewhat useful</option><option value="4" >4</option><option value="5" >5 Very useful</option>
+            </select>
+          </td>
+        </tr>
+        
+        <tr>
+          <td><label for="q_f_revival" style="font-weight:400;">Revival tracking and due dates</label></td>
+          <td>
+            <select id="q_f_revival" name="f_revival">
+              <option value="">Choose</option>
+              <option value="not_used" >Did not use</option><option value="1" >1 Not useful</option><option value="2" >2</option><option value="3" >3 Somewhat useful</option><option value="4" >4</option><option value="5" >5 Very useful</option>
+            </select>
+          </td>
+        </tr>
+        
+        <tr>
+          <td><label for="q_f_gram" style="font-weight:400;">Gram stain history</label></td>
+          <td>
+            <select id="q_f_gram" name="f_gram">
+              <option value="">Choose</option>
+              <option value="not_used" >Did not use</option><option value="1" >1 Not useful</option><option value="2" >2</option><option value="3" >3 Somewhat useful</option><option value="4" >4</option><option value="5" >5 Very useful</option>
+            </select>
+          </td>
+        </tr>
+        
+        <tr>
+          <td><label for="q_f_plates" style="font-weight:400;">Plate photos and conditions</label></td>
+          <td>
+            <select id="q_f_plates" name="f_plates">
+              <option value="">Choose</option>
+              <option value="not_used" >Did not use</option><option value="1" >1 Not useful</option><option value="2" >2</option><option value="3" >3 Somewhat useful</option><option value="4" >4</option><option value="5" >5 Very useful</option>
+            </select>
+          </td>
+        </tr>
+        
+        <tr>
+          <td><label for="q_f_models" style="font-weight:400;">3D colony models</label></td>
+          <td>
+            <select id="q_f_models" name="f_models">
+              <option value="">Choose</option>
+              <option value="not_used" >Did not use</option><option value="1" >1 Not useful</option><option value="2" >2</option><option value="3" >3 Somewhat useful</option><option value="4" >4</option><option value="5" >5 Very useful</option>
+            </select>
+          </td>
+        </tr>
+        
+        <tr>
+          <td><label for="q_f_import" style="font-weight:400;">Import from Excel or CSV</label></td>
+          <td>
+            <select id="q_f_import" name="f_import">
+              <option value="">Choose</option>
+              <option value="not_used" >Did not use</option><option value="1" >1 Not useful</option><option value="2" >2</option><option value="3" >3 Somewhat useful</option><option value="4" >4</option><option value="5" >5 Very useful</option>
+            </select>
+          </td>
+        </tr>
+        
+        <tr>
+          <td><label for="q_f_export" style="font-weight:400;">Export of your data</label></td>
+          <td>
+            <select id="q_f_export" name="f_export">
+              <option value="">Choose</option>
+              <option value="not_used" >Did not use</option><option value="1" >1 Not useful</option><option value="2" >2</option><option value="3" >3 Somewhat useful</option><option value="4" >4</option><option value="5" >5 Very useful</option>
+            </select>
+          </td>
+        </tr>
+        
+        <tr>
+          <td><label for="q_f_shared" style="font-weight:400;">Shared lab with join codes</label></td>
+          <td>
+            <select id="q_f_shared" name="f_shared">
+              <option value="">Choose</option>
+              <option value="not_used" >Did not use</option><option value="1" >1 Not useful</option><option value="2" >2</option><option value="3" >3 Somewhat useful</option><option value="4" >4</option><option value="5" >5 Very useful</option>
+            </select>
+          </td>
+        </tr>
+        
+        <tr>
+          <td><label for="q_f_phone" style="font-weight:400;">Using it on a phone</label></td>
+          <td>
+            <select id="q_f_phone" name="f_phone">
+              <option value="">Choose</option>
+              <option value="not_used" >Did not use</option><option value="1" >1 Not useful</option><option value="2" >2</option><option value="3" >3 Somewhat useful</option><option value="4" >4</option><option value="5" >5 Very useful</option>
+            </select>
+          </td>
+        </tr>
+        
+      </table>
+
+    
+  </div>
+  
+  <div class="card qsection" id="sus">
+    <h2>E. Usability scale</h2>
+    <p class="muted small" style="margin-top:0;">Ten short statements (the System Usability Scale). For each, choose how much you agree, from 1 (strongly disagree) to 5 (strongly agree).</p>
+
+    
+      <div class="scale-note muted"><span>1 = Strongly disagree</span><span>5 = Strongly agree</span></div>
+      
+      <div class="likert-row">
+        <div class="stmt">1. I think that I would like to use this system frequently.</div>
+        <div class="likert-opts">
+          <label><span>1</span><input type="radio" name="sus_1" value="1" ></label><label><span>2</span><input type="radio" name="sus_1" value="2" ></label><label><span>3</span><input type="radio" name="sus_1" value="3" ></label><label><span>4</span><input type="radio" name="sus_1" value="4" ></label><label><span>5</span><input type="radio" name="sus_1" value="5" ></label>
+        </div>
+      </div>
+      
+      <div class="likert-row">
+        <div class="stmt">2. I found the system unnecessarily complex.</div>
+        <div class="likert-opts">
+          <label><span>1</span><input type="radio" name="sus_2" value="1" ></label><label><span>2</span><input type="radio" name="sus_2" value="2" ></label><label><span>3</span><input type="radio" name="sus_2" value="3" ></label><label><span>4</span><input type="radio" name="sus_2" value="4" ></label><label><span>5</span><input type="radio" name="sus_2" value="5" ></label>
+        </div>
+      </div>
+      
+      <div class="likert-row">
+        <div class="stmt">3. I thought the system was easy to use.</div>
+        <div class="likert-opts">
+          <label><span>1</span><input type="radio" name="sus_3" value="1" ></label><label><span>2</span><input type="radio" name="sus_3" value="2" ></label><label><span>3</span><input type="radio" name="sus_3" value="3" ></label><label><span>4</span><input type="radio" name="sus_3" value="4" ></label><label><span>5</span><input type="radio" name="sus_3" value="5" ></label>
+        </div>
+      </div>
+      
+      <div class="likert-row">
+        <div class="stmt">4. I think that I would need the support of a technical person to be able to use this system.</div>
+        <div class="likert-opts">
+          <label><span>1</span><input type="radio" name="sus_4" value="1" ></label><label><span>2</span><input type="radio" name="sus_4" value="2" ></label><label><span>3</span><input type="radio" name="sus_4" value="3" ></label><label><span>4</span><input type="radio" name="sus_4" value="4" ></label><label><span>5</span><input type="radio" name="sus_4" value="5" ></label>
+        </div>
+      </div>
+      
+      <div class="likert-row">
+        <div class="stmt">5. I found the various functions in this system were well integrated.</div>
+        <div class="likert-opts">
+          <label><span>1</span><input type="radio" name="sus_5" value="1" ></label><label><span>2</span><input type="radio" name="sus_5" value="2" ></label><label><span>3</span><input type="radio" name="sus_5" value="3" ></label><label><span>4</span><input type="radio" name="sus_5" value="4" ></label><label><span>5</span><input type="radio" name="sus_5" value="5" ></label>
+        </div>
+      </div>
+      
+      <div class="likert-row">
+        <div class="stmt">6. I thought there was too much inconsistency in this system.</div>
+        <div class="likert-opts">
+          <label><span>1</span><input type="radio" name="sus_6" value="1" ></label><label><span>2</span><input type="radio" name="sus_6" value="2" ></label><label><span>3</span><input type="radio" name="sus_6" value="3" ></label><label><span>4</span><input type="radio" name="sus_6" value="4" ></label><label><span>5</span><input type="radio" name="sus_6" value="5" ></label>
+        </div>
+      </div>
+      
+      <div class="likert-row">
+        <div class="stmt">7. I would imagine that most people would learn to use this system very quickly.</div>
+        <div class="likert-opts">
+          <label><span>1</span><input type="radio" name="sus_7" value="1" ></label><label><span>2</span><input type="radio" name="sus_7" value="2" ></label><label><span>3</span><input type="radio" name="sus_7" value="3" ></label><label><span>4</span><input type="radio" name="sus_7" value="4" ></label><label><span>5</span><input type="radio" name="sus_7" value="5" ></label>
+        </div>
+      </div>
+      
+      <div class="likert-row">
+        <div class="stmt">8. I found the system very cumbersome to use.</div>
+        <div class="likert-opts">
+          <label><span>1</span><input type="radio" name="sus_8" value="1" ></label><label><span>2</span><input type="radio" name="sus_8" value="2" ></label><label><span>3</span><input type="radio" name="sus_8" value="3" ></label><label><span>4</span><input type="radio" name="sus_8" value="4" ></label><label><span>5</span><input type="radio" name="sus_8" value="5" ></label>
+        </div>
+      </div>
+      
+      <div class="likert-row">
+        <div class="stmt">9. I felt very confident using the system.</div>
+        <div class="likert-opts">
+          <label><span>1</span><input type="radio" name="sus_9" value="1" ></label><label><span>2</span><input type="radio" name="sus_9" value="2" ></label><label><span>3</span><input type="radio" name="sus_9" value="3" ></label><label><span>4</span><input type="radio" name="sus_9" value="4" ></label><label><span>5</span><input type="radio" name="sus_9" value="5" ></label>
+        </div>
+      </div>
+      
+      <div class="likert-row">
+        <div class="stmt">10. I needed to learn a lot of things before I could get going with this system.</div>
+        <div class="likert-opts">
+          <label><span>1</span><input type="radio" name="sus_10" value="1" ></label><label><span>2</span><input type="radio" name="sus_10" value="2" ></label><label><span>3</span><input type="radio" name="sus_10" value="3" ></label><label><span>4</span><input type="radio" name="sus_10" value="4" ></label><label><span>5</span><input type="radio" name="sus_10" value="5" ></label>
+        </div>
+      </div>
+      
+
+    
+  </div>
+  
+  <div class="card qsection" id="overall">
+    <h2>F. Overall</h2>
+    
+
+    
+      
+  
+  <div class="field">
+    <label for="q_nps">How likely are you to recommend this app to another lab? (0 means not at all, 10 means certainly)</label>
+    
+    
+      <select id="q_nps" name="nps">
+        <option value="">Choose one</option>
+        <option value="0" >0</option><option value="1" >1</option><option value="2" >2</option><option value="3" >3</option><option value="4" >4</option><option value="5" >5</option><option value="6" >6</option><option value="7" >7</option><option value="8" >8</option><option value="9" >9</option><option value="10" >10</option>
+      </select>
+    
+  </div>
+
+  
+  <div class="field">
+    <label for="q_continue_use">Do you plan to keep using it?</label>
+    
+    
+      <select id="q_continue_use" name="continue_use">
+        <option value="">Choose one</option>
+        <option value="yes_definitely" >Yes, definitely</option><option value="probably" >Probably</option><option value="not_sure" >Not sure</option><option value="probably_not" >Probably not</option><option value="no" >No</option>
+      </select>
+    
+  </div>
+
+  
+  <div class="field">
+    <label for="q_hosting_pref">How would you prefer to run it?</label>
+    
+    
+      <select id="q_hosting_pref" name="hosting_pref">
+        <option value="">Choose one</option>
+        <option value="install_it_myself_on_a_lab_computer" >Install it myself on a lab computer</option><option value="use_a_hosted_version_run_by_someone_else" >Use a hosted version run by someone else</option><option value="either_would_suit_me" >Either would suit me</option><option value="not_sure" >Not sure</option>
+      </select>
+    
+  </div>
+
+  
+  <div class="field">
+    <label for="q_best_thing">What is the best thing about it?</label>
+    
+    
+      <textarea id="q_best_thing" name="best_thing" rows="3" maxlength="2000"></textarea>
+    
+  </div>
+
+  
+  <div class="field">
+    <label for="q_worst_thing">What is the most frustrating thing about it?</label>
+    
+    
+      <textarea id="q_worst_thing" name="worst_thing" rows="3" maxlength="2000"></textarea>
+    
+  </div>
+
+    
+  </div>
+  
+
+  <div class="card qsection" id="consent">
+    <h2>Consent and contact</h2>
+    <div class="field">
+      <label class="checks" style="font-weight:400; align-items:flex-start;">
+        <input type="checkbox" name="consent_research" value="1"  style="margin-top:3px;">
+        <span>I agree that my answers, without my name or email, may be used and published in research about this tool.</span>
+      </label>
+    </div>
+    <div class="field-row">
+      <div class="field"><label for="f-name">Your name <span class="muted small">(optional, only if you are happy to be asked a follow up)</span></label>
+        <input id="f-name" type="text" name="name" maxlength="120" value="" placeholder="Optional"></div>
+      <div class="field"><label for="f-contact-email">Your email <span class="muted small">(optional)</span></label>
+        <input id="f-contact-email" type="text" name="contact_email" maxlength="200" value="" placeholder="Optional"></div>
+    </div>
+    <p class="muted small">Name and email are used only to contact you and are left out of the research export.</p>
+    <button class="btn" type="submit">Send feedback</button>
+  </div>
+</form>
+
+<p class="muted small"><a href="feedback/summary.html">See the results so far &rarr;</a></p>
+
+</main>
+<footer>BenchStock. Your data is stored on the computer or server that runs this installation, not with the software's authors.
+  &middot; <a href="about.html">About</a> &middot; <span style="color:#9aa3ad;" title="Not in this saved copy">Contact</span> &middot; <a href="feedback.html">Feedback</a></footer>
+<!-- Shared typeahead suggestions for any media/conditions field (plate
+     uploads, per-plate edits) -- plain <datalist>s so these stay suggestions,
+     never a restriction: any free text can still be typed. -->
+<datalist id="media-suggestions">
+  <option value="YPD agar"><option value="WLN agar"><option value="MRS agar">
+  <option value="Lin's agar"><option value="Wallerstein agar"><option value="Malt extract agar">
+  <option value="Hsu's agar"><option value="SMM agar"><option value="Nutrient agar">
+</datalist>
+<datalist id="atmosphere-suggestions">
+  <option value="aerobic"><option value="anaerobic"><option value="microaerophilic">
+  <option value="5% CO2"><option value="anaerobic jar">
+</datalist>
+<script src="static/calendar-picker.js" defer></script>
+<script src="static/app.js" defer></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  document.querySelectorAll('form').forEach(function (f) {
+    f.addEventListener('submit', function (e) { e.preventDefault(); });
+    f.querySelectorAll('input,select,textarea,button').forEach(function (el) {
+      el.disabled = true; el.title = 'This copy is for looking around; nothing can be saved.';
+    });
+  });
+});
+</script></body>
+</html>
