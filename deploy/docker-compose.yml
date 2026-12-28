@@ -1,0 +1,21 @@
+# Run BenchStock with Docker Compose from the folder that holds the Dockerfile:
+#   cp deploy/lab.env.example deploy/lab.env     (then edit lab.env)
+#   docker compose -f deploy/docker-compose.yml up -d --build
+# Everything the app writes lives in the named volume "benchstock-data".
+# The image is built and started by the automated tests on GitHub on every change.
+services:
+  benchstock:
+    build: ..
+    image: benchstock:5.2.0
+    container_name: benchstock
+    restart: unless-stopped
+    env_file: lab.env
+    environment:
+      APP_DATA_DIR: /data
+    volumes:
+      - benchstock-data:/data
+    ports:
+      # Bound to this machine only. Put the HTTPS reverse proxy in front of it.
+      - "127.0.0.1:8000:8000"
+volumes:
+  benchstock-data:

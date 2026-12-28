@@ -1,0 +1,18 @@
+# Linux without Docker. Install as /etc/systemd/system/benchstock.service
+# Assumes: code in /opt/benchstock, a virtual environment in /opt/benchstock/venv,
+# settings in /opt/benchstock/.env, data in /var/lib/benchstock, a user named "benchstock".
+[Unit]
+Description=BenchStock
+After=network.target
+
+[Service]
+User=benchstock
+WorkingDirectory=/opt/benchstock
+EnvironmentFile=/opt/benchstock/.env
+Environment=APP_DATA_DIR=/var/lib/benchstock
+# One worker process: the sign-in rate limits are kept in memory. Threads are fine.
+ExecStart=/opt/benchstock/venv/bin/gunicorn --workers 1 --threads 8 --bind 127.0.0.1:8000 wsgi:app
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
