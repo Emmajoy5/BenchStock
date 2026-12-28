@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Recovery codes | {{ product_name }}{% endblock %}
+{% block content %}
+<h1>{{ 'Two-step sign-in is on' if first_time else 'New recovery codes' }}</h1>
+<p style="max-width:640px;">Keep these recovery codes somewhere safe, away from your phone: printed, or in a password
+  manager. Each one signs you in once if you lose your phone. <strong>They are shown only now.</strong></p>
+<div class="card" style="max-width:420px;">
+  <ul style="list-style:none;padding:0;margin:0;columns:2;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:1.05rem;line-height:1.9;">
+    {% for c in codes %}<li>{{ c }}</li>{% endfor %}
+  </ul>
+</div>
+<p><button class="btn secondary" type="button" data-action="print">Print</button>
+  <a class="btn" href="{{ url_for('account') }}">Done</a></p>
+{% endblock %}

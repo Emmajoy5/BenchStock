@@ -1,0 +1,15 @@
+{# Page links for a long list. Expects `pg` from paginate(). #}
+{% macro pager(pg, noun='records') %}
+{% if pg.total %}
+<nav class="pager" aria-label="Pages">
+  <span class="muted small">{{ '{:,}'.format(pg.start) }}&ndash;{{ '{:,}'.format(pg.end) }} of {{ '{:,}'.format(pg.total) }} {{ noun }}</span>
+  {% if pg.pages > 1 %}
+  {% if pg.page > 1 %}<a class="btn secondary small" href="{{ page_url(1) }}" aria-label="First page">&laquo;</a>
+  <a class="btn secondary small" href="{{ page_url(pg.page - 1) }}" rel="prev">Previous</a>{% endif %}
+  <span class="small">Page {{ pg.page }} of {{ '{:,}'.format(pg.pages) }}</span>
+  {% if pg.page < pg.pages %}<a class="btn secondary small" href="{{ page_url(pg.page + 1) }}" rel="next">Next</a>
+  <a class="btn secondary small" href="{{ page_url(pg.pages) }}" aria-label="Last page">&raquo;</a>{% endif %}
+  {% endif %}
+</nav>
+{% endif %}
+{% endmacro %}

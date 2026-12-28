@@ -1,0 +1,148 @@
+{# Record page: taking the tube out, stock level, aliquots and attached files (5.4). Needs org, cid, can_edit. #}
+{% set sk = stock_summary(org) %}
+<div class="grid2" style="margin-bottom:16px;">
+  <div class="card" id="storage">
+    <h2 style="margin-top:0;">In storage?</h2>
+    {% if org.out_at %}
+    <p><span class="badge b-warn">out</span> with <strong>{{ org.out_by }}</strong> since {{ org.out_at }}{% if org.out_note %}, for {{ org.out_note }}{% endif %}.
+      {% if org.out_due %}Due back {{ org.out_due }}{% if org.out_due < today_iso() %} <span class="badge b-bad">late</span>{% endif %}.{% endif %}</p>
+    {% if can_edit %}
+    <form method="post" action="{{ url_for('stock.checkout', cid=cid) }}" style="display:flex; gap:8px; flex-wrap:wrap; align-items:end;">
+      {{ csrf_field() }}<input type="hidden" name="action" value="in">
+      <div class="field" style="margin:0;"><label for="ck-pos">New position (if moved)</label><input id="ck-pos" name="position" placeholder="{{ org.storage_position or 'e.g. A3' }}" style="width:120px;"></div>
+      <button class="btn small" type="submit">Put back</button>
+    </form>{% endif %}
+    {% else %}
+    <p style="margin-top:0;"><span class="badge b-good">in storage</span> {{ storage_summary(org, True) or 'no location recorded' }}</p>
+    {% if can_edit %}
+    <details><summary class="small">Take it out</summary>
+      <form method="post" action="{{ url_for('stock.checkout', cid=cid) }}" style="display:flex; gap:8px; flex-wrap:wrap; align-items:end; margin-top:8px;">
+        {{ csrf_field() }}<input type="hidden" name="action" value="out">
+        <div class="field" style="margin:0;"><label for="ck-note">For</label><input id="ck-note" name="note" placeholder="e.g. subculture" style="width:160px;"></div>
+        <div class="field" style="margin:0;"><label for="ck-due">Due back</label><input id="ck-due" name="due" type="date" min="{{ today_iso() }}"></div>
+        <button class="btn small" type="submit">Take out</button>
+      </form></details>{% endif %}
+    {% endif %}
+  </div>
+
+  <div class="card" id="stock">
+    <h2 style="margin-top:0;">Stock</h2>
+    {% if sk.amount is not none %}
+    <p style="margin-top:0; font-size:18px;"><strong>{{ sk.text }}</strong>
+      {% if sk.is_low %}<span class="badge b-bad">low</span>{% endif %}
+      {% if sk.low is not none %}<span class="muted small">low at {{ fmt_amount(sk.low) }}</span>{% endif %}</p>
+    {% else %}<p class="muted" style="margin-top:0;">No stock level recorded.</p>{% endif %}
+    {% if can_edit %}
+    {% if sk.unit and sk.unit != 'aliquots' %}
+    <form method="post" action="{{ url_for('stock.stock_change', cid=cid) }}" style="display:flex; gap:6px; flex-wrap:wrap; align-items:end;">
+      {{ csrf_field() }}
+      {% if sk.unit in ('tubes', 'vials', 'plates', 'seeds', 'units') %}<button class="btn small" type="submit" name="action" value="used_one">Used one</button>{% endif %}
+      <div class="field" style="margin:0;"><label for="st-amt">Amount</label><input id="st-amt" name="amount" inputmode="decimal" style="width:90px;"></div>
+      <div class="field" style="margin:0;"><label for="st-note">Note</label><input id="st-note" name="note" style="width:150px;"></div>
+      <button class="btn small secondary" type="submit" name="action" value="used">Used</button>
+      <button class="btn small secondary" type="submit" name="action" value="added">Added</button>
+      <button class="btn small secondary" type="submit" name="action" value="counted">Counted</button>
+    </form>
+    {% endif %}
+    <details style="margin-top:8px;"><summary class="small">Stock settings</summary>
+      <form method="post" action="{{ url_for('stock.stock_change', cid=cid) }}" style="display:flex; gap:6px; flex-wrap:wrap; align-items:end; margin-top:8px;">
+        {{ csrf_field() }}<input type="hidden" name="action" value="settings">
+        <div class="field" style="margin:0;"><label for="ss-unit">Counted in</label>
+          <select id="ss-unit" name="unit"><option value="">not counted</option>{% for u in stock_units %}<option {{ 'selected' if u == sk.unit }}>{{ u }}</option>{% endfor %}</select></div>
+        <div class="field" style="margin:0;"><label for="ss-amount">Amount now</label><input id="ss-amount" name="amount" inputmode="decimal" value="{{ fmt_amount(org.stock_amount) }}" style="width:90px;"></div>
+        <div class="field" style="margin:0;"><label for="ss-low">Low at</label><input id="ss-low" name="low" inputmode="decimal" value="{{ fmt_amount(sk.low) }}" style="width:80px;"></div>
+        <button class="btn small secondary" type="submit">Save</button>
+        <p class="muted small" style="width:100%; margin:0;">"Aliquots" counts the aliquots in storage below. Low stock shows on the home page and in the weekly email.</p>
+      </form></details>
+    {% endif %}
+  </div>
+</div>
+
+{% set al = record_aliquots_for(org) %}
+<h2 id="aliquots">Aliquots{% if al %} <span class="muted small">{{ sk.in_store }} in storage{% if sk.out %}, {{ sk.out }} out{% endif %}</span>{% endif %}</h2>
+<div class="card">
+  {% if al %}
+  <table class="stack">
+    <tr><th>Aliquot</th><th>Where</th><th>Amount</th><th>Status</th>{% if can_edit %}<th></th>{% endif %}</tr>
+    {% for a in al %}
+    <tr id="aliquot-{{ a.number }}"{% if a.status in ('used', 'discarded') %} class="muted"{% endif %}{% if request.args.get('aliquot') == a.number|string %} style="background:#fffbea;"{% endif %}>
+      <td><strong>{{ cid }}/{{ a.number }}</strong><div class="small muted">made {{ a.made_on }}{% if a.made_by %} by {{ a.made_by }}{% endif %}</div></td>
+      <td data-label="Where">{{ [a.freezer, a.rack, a.box, a.position and 'pos. ' ~ a.position]|select|join(' / ') or 'n/a' }}</td>
+      <td data-label="Amount">{{ a.amount or '' }}</td>
+      <td data-label="Status"><span class="badge {{ {'in_store': 'b-good', 'out': 'b-warn'}.get(a.status, 'b-muted') }}">{{ aliquot_status_labels[a.status] }}</span>
+        {% if a.status == 'out' %}<div class="small">with {{ a.out_by }} since {{ a.out_at }}{% if a.out_due %}, due back {{ a.out_due }}{% endif %}</div>{% endif %}
+        {% if a.status in ('used', 'discarded') and a.out_note %}<div class="small">{{ a.out_note }}</div>{% endif %}</td>
+      {% if can_edit %}<td>
+        {% if a.status in ('in_store', 'out') %}
+        <form method="post" action="{{ url_for('stock.aliquot_action', cid=cid, number=a.number) }}" style="display:flex; gap:4px; flex-wrap:wrap;">
+          {{ csrf_field() }}
+          {% if a.status == 'in_store' %}<button class="btn small secondary" type="submit" name="action" value="out">Take out</button>
+          {% else %}<button class="btn small secondary" type="submit" name="action" value="in">Put back</button>{% endif %}
+          <button class="btn small secondary" type="submit" name="action" value="used">Used up</button>
+          <button class="btn small secondary" type="submit" name="action" value="discarded">Discard</button>
+        </form>{% endif %}
+      </td>{% endif %}
+    </tr>
+    {% endfor %}
+  </table>
+  <p class="small"><a href="{{ url_for('print_labels', cid=cid, aliquots='1') }}">Print labels for the aliquots in storage</a></p>
+  {% else %}<p class="muted" style="margin-top:0;">No aliquots recorded.</p>{% endif %}
+  {% if can_edit %}
+  <details><summary class="small">Make aliquots</summary>
+    <form method="post" action="{{ url_for('stock.make_aliquots', cid=cid) }}" style="margin-top:8px;">
+      {{ csrf_field() }}
+      <div class="field-row">
+        <div class="field"><label for="al-n">How many</label><input id="al-n" name="count" type="number" min="1" max="200" value="5" required></div>
+        <div class="field"><label for="al-amt">Amount each</label><input id="al-amt" name="amount" placeholder="e.g. 50 µL"></div>
+        {% set st = storage_choices() %}
+        {% if st.defined %}
+        <div class="field" style="flex:2;"><label for="al-box">Box</label>
+          <select id="al-box" name="storage_box_id" required><option value="">Choose&hellip;</option>
+            {% for b in st.boxes %}<option value="{{ b.box_id }}">{{ b.label }} ({{ b.rows }} &times; {{ b.cols }})</option>{% endfor %}</select></div>
+        {% else %}
+        <div class="field"><label for="al-fz">Storage unit</label><input id="al-fz" name="freezer" value="{{ org.storage_freezer or '' }}" required></div>
+        <div class="field"><label for="al-rk">Rack</label><input id="al-rk" name="rack" value="{{ org.storage_rack or '' }}"></div>
+        <div class="field"><label for="al-bx">Box</label><input id="al-bx" name="box" required></div>
+        {% endif %}
+        <div class="field"><label for="al-pos">Positions</label><input id="al-pos" name="positions" placeholder="A1, or A1 A2 A5"></div>
+      </div>
+      <p class="muted small" style="margin-top:0;">One position fills the next free places from there; or list one for each aliquot.</p>
+      <label class="small" style="display:flex; gap:6px; align-items:center;"><input type="checkbox" name="set_unit" value="1" {{ 'checked' if not sk.unit }}> Count this record's stock in aliquots</label>
+      <button class="btn small" type="submit" style="margin-top:8px;">Make aliquots</button>
+    </form></details>
+  {% endif %}
+</div>
+
+{% set files = record_files(org) %}
+<h2 id="files">Files</h2>
+<div class="card">
+  {% if files %}
+  <table class="stack">
+    <tr><th>File</th><th>Kind</th><th>Added</th>{% if can_edit %}<th></th>{% endif %}</tr>
+    {% for f in files %}
+    <tr{% if f.voided_at %} class="muted"{% endif %}>
+      <td>{% if f.voided_at %}{{ f.filename }}{% else %}<a href="{{ url_for('attachments.download', file_id=f.file_id) }}">{{ f.filename }}</a>{% endif %}
+        {% if f.title %}<div class="small">{{ f.title }}</div>{% endif %}
+        <div class="small muted">{{ human_size(f.size_bytes) }} &middot; SHA-256 <span class="mono">{{ f.sha256[:12] }}&hellip;</span></div></td>
+      <td data-label="Kind">{{ f.kind }}</td>
+      <td data-label="Added" class="small">{{ f.uploaded_at }} by {{ f.uploaded_by }}
+        {% if f.voided_at %}<div><span class="badge b-muted">removed</span> {{ f.void_reason }} ({{ f.voided_by }}, {{ f.voided_at }})</div>{% endif %}</td>
+      {% if can_edit %}<td>{% if not f.voided_at %}
+        <details><summary class="small">Remove</summary>
+          <form method="post" action="{{ url_for('attachments.remove', file_id=f.file_id) }}" style="margin-top:6px;">
+            {{ csrf_field() }}<input name="reason" required aria-label="Reason" placeholder="Why remove it?" style="width:160px;">
+            <button class="btn small danger" type="submit">Remove</button></form></details>{% endif %}</td>{% endif %}
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted" style="margin-top:0;">No files attached.</p>{% endif %}
+  {% if can_edit %}
+  <form method="post" action="{{ url_for('attachments.upload', cid=cid) }}" enctype="multipart/form-data" style="display:flex; gap:8px; flex-wrap:wrap; align-items:end; margin-top:10px;">
+    {{ csrf_field() }}
+    <div class="field" style="margin:0;"><label for="fl-file">Attach a file (up to {{ attachment_max_mb|int }} MB)</label><input id="fl-file" name="file" type="file" required accept="{{ attachment_types }}"></div>
+    <div class="field" style="margin:0;"><label for="fl-kind">Kind</label><select id="fl-kind" name="kind">{% for k in attachment_kinds %}<option>{{ k }}</option>{% endfor %}</select></div>
+    <div class="field" style="margin:0;"><label for="fl-title">Description</label><input id="fl-title" name="title" placeholder="optional"></div>
+    <button class="btn small" type="submit">Attach</button>
+  </form>
+  {% endif %}
+</div>

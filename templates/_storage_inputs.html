@@ -1,0 +1,29 @@
+{# Freezer, rack, box and position. `st` is storage_choices(org); `sv` holds the current values (a record row or the submitted form).
+   Without defined storage these are free text, as before. #}
+{% macro storage_inputs(st, sv, required=False) %}
+{% if st.defined %}
+<div class="field-row">
+  <div class="field" style="flex:2;"><label for="f-storage-box-id">Box{{ ' *' if required }}</label>
+    <select id="f-storage-box-id" name="storage_box_id" {{ 'required' if required }}>
+      {% if not st.current_defined %}
+      <option value="keep" {{ 'selected' if field_value(sv, 'storage_box_id') in ('', 'keep') }}>Keep: {{ [field_value(sv, 'storage_freezer'), field_value(sv, 'storage_rack'), field_value(sv, 'storage_box')]|select|join(' / ') }} (not on the lab's list)</option>
+      {% else %}
+      <option value="">Choose the box&hellip;</option>
+      {% endif %}
+      {% for b in st.boxes %}
+      <option value="{{ b.box_id }}" data-rows="{{ b.rows }}" data-cols="{{ b.cols }}" {{ 'selected' if (field_value(sv, 'storage_box_id') or st.current)|string == b.box_id|string }}>{{ b.label }} ({{ b.rows }} &times; {{ b.cols }})</option>
+      {% endfor %}
+    </select>
+    <p class="muted small" style="margin:4px 0 0;">Boxes come from the lab's list (Admin &gt; Storage).</p></div>
+  <div class="field"><label for="f-storage-position">Position in box</label><input id="f-storage-position" type="text" name="storage_position" value="{{ field_value(sv, 'storage_position') }}" placeholder="e.g. A3"></div>
+  {% for k in ('storage_freezer', 'storage_rack', 'storage_box') %}<input type="hidden" name="{{ k }}" value="{{ field_value(sv, k) }}">{% endfor %}
+</div>
+{% else %}
+<div class="field-row">
+  <div class="field"><label for="f-storage-freezer">Storage unit{{ ' *' if required }}</label><input id="f-storage-freezer" type="text" name="storage_freezer" {{ 'required' if required }} value="{{ field_value(sv, 'storage_freezer') }}" placeholder="e.g. -80 freezer 2, micro lab fridge, specimen cupboard"></div>
+  <div class="field"><label for="f-storage-rack">Rack / shelf</label><input id="f-storage-rack" type="text" name="storage_rack" value="{{ field_value(sv, 'storage_rack') }}" placeholder="e.g. Rack 1"></div>
+  <div class="field"><label for="f-storage-box">Box{{ ' *' if required }}</label><input id="f-storage-box" type="text" name="storage_box" {{ 'required' if required }} value="{{ field_value(sv, 'storage_box') }}" placeholder="e.g. Box 4"></div>
+  <div class="field"><label for="f-storage-position">Position in box</label><input id="f-storage-position" type="text" name="storage_position" value="{{ field_value(sv, 'storage_position') }}" placeholder="e.g. A3"></div>
+</div>
+{% endif %}
+{% endmacro %}

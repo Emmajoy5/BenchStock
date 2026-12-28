@@ -1,0 +1,39 @@
+{# The fields of one record type. Needs rtype, and either form (a submitted
+   form, names v_<key>) or values (saved values by key). #}
+{% macro record_fields(rtype, values=None, form=None) %}
+{% set values = values or {} %}
+<div class="field-row">
+{% for f in rtype.fields if f.kind not in ('longtext', 'sequence') %}
+  {% set name = 'v_' ~ f.key %}
+  {% set current = form[name] if form and name in form else (values.get(f.key) or '') %}
+  <div class="field">
+    <label for="f-{{ name }}">{{ f.label }}{% if f.unit %} ({{ f.unit }}){% endif %}{% if f.required %} *{% endif %}</label>
+    {% if f.kind == 'select' %}
+    <select id="f-{{ name }}" name="{{ name }}" {% if f.required %}required{% endif %}>
+      <option value="">Select</option>
+      {% for c in f.choices %}<option value="{{ c }}" {% if current == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+    </select>
+    {% elif f.kind == 'date' %}
+    <input id="f-{{ name }}" type="text" class="date-input" name="{{ name }}" value="{{ current }}" placeholder="YYYY-MM-DD" {% if f.required %}required{% endif %}>
+    {% elif f.kind == 'integer' %}
+    <input id="f-{{ name }}" type="number" step="1" name="{{ name }}" value="{{ current }}" {% if f.minimum is not none %}min="{{ f.minimum }}"{% endif %} {% if f.maximum is not none %}max="{{ f.maximum }}"{% endif %} {% if f.required %}required{% endif %}>
+    {% elif f.kind == 'number' %}
+    <input id="f-{{ name }}" type="text" inputmode="decimal" name="{{ name }}" value="{{ current }}" {% if f.required %}required{% endif %}>
+    {% else %}
+    <input id="f-{{ name }}" type="text" name="{{ name }}" value="{{ current }}" maxlength="500" {% if f.placeholder %}placeholder="{{ f.placeholder }}"{% endif %} {% if f.required %}required{% endif %}>
+    {% endif %}
+    {% if f.help %}<p class="muted small" style="margin:4px 0 0;">{{ f.help }}</p>{% endif %}
+  </div>
+{% endfor %}
+</div>
+{% for f in rtype.fields if f.kind in ('longtext', 'sequence') %}
+  {% set name = 'v_' ~ f.key %}
+  {% set current = form[name] if form and name in form else (values.get(f.key) or '') %}
+  <div class="field">
+    <label for="f-{{ name }}">{{ f.label }}{% if f.required %} *{% endif %}</label>
+    <textarea id="f-{{ name }}" name="{{ name }}" rows="{{ 4 if f.kind == 'sequence' else 3 }}" {% if f.kind == 'sequence' %}class="mono" spellcheck="false"{% endif %} {% if f.required %}required{% endif %}>{{ current }}</textarea>
+    {% if f.kind == 'sequence' %}<p class="muted small" style="margin:4px 0 0;">5'→3'. Spaces, numbers and line breaks are removed; IUPAC codes are kept. For a plasmid you can also upload a GenBank file on the record page, which brings its features for the map.</p>{% endif %}
+    {% if f.help %}<p class="muted small" style="margin:4px 0 0;">{{ f.help }}</p>{% endif %}
+  </div>
+{% endfor %}
+{% endmacro %}

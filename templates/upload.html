@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}Upload lab images | {{ product_name }}{% endblock %}
+{% block content %}
+<h1>Upload lab images</h1>
+<p class="muted">Add one image or several at once. Anything you photograph for a record belongs
+  here: culture plates, gels, slides down the microscope, an instrument screen, the specimen
+  itself, a rig on the bench. Say what each one is, because a culture plate gets the extra
+  treatment and the rest are kept as they are.</p>
+<p class="muted">A culture plate is cropped to the dish automatically, and coverage, elevation and
+  margin are estimated. A 3D relief isn't built automatically: pick any plate's "Build 3D model"
+  link on the species page afterward if you want one. Colony counts aren't auto-detected either.
+  For a viability or validation strain, log the count by hand on its species page when you do a
+  revival check.</p>
+
+<form method="post" action="{{ url_for('upload', cid=cid) if cid else url_for('upload') }}"
+      enctype="multipart/form-data" class="card" id="upload-form">
+  {{ csrf_field() }}
+  {% if not cid %}
+  <div class="field">
+    <label for="f-collection-id">Strain *</label>
+    <select id="f-collection-id" name="collection_id" required>
+      <option value="">Select a strain</option>
+      {% for o in orgs %}<option value="{{ o.collection_id }}">{{ o.full_name }} ({{ o.collection_id }})</option>{% endfor %}
+    </select>
+  </div>
+  {% else %}
+  <input type="hidden" name="collection_id" value="{{ cid }}">
+  {% endif %}
+
+  <div class="field"><label for="f-uploaded-by">Uploaded by</label><input id="f-uploaded-by" type="text" name="uploaded_by" placeholder="Your name"></div>
+
+  <h2>Images</h2>
+  <div id="plate-rows">
+    <div class="card plate-row" style="margin-bottom:10px;">
+      <div class="field-row">
+        <div class="field"><label for="f-image">Photo *</label><input id="f-image" type="file" name="image" accept="image/*" required></div>
+        <div class="field"><label for="f-image-type">What is it</label>
+          <select id="f-image-type" name="image_type">
+            {% for k in image_types %}<option value="{{ k }}"{% if k == plate_type %} selected{% endif %}>{{ k }}</option>{% endfor %}
+          </select></div>
+        <div class="field"><label for="f-media">Media</label><input id="f-media" type="text" name="media" list="media-suggestions" placeholder="e.g. YPD agar"></div>
+        <div class="field"><label for="f-atmosphere">Conditions</label><input id="f-atmosphere" type="text" name="atmosphere" list="atmosphere-suggestions" placeholder="aerobic / anaerobic"></div>
+      </div>
+      <button type="button" class="btn small danger remove-plate-row" style="display:none;">Remove this image</button>
+    </div>
+  </div>
+  <button type="button" class="btn secondary small" id="add-plate-row">+ Add another image</button>
+
+  <h2>Capture metadata (optional, applies to every image above)</h2>
+  <div class="field-row">
+    <div class="field"><label for="f-protocol">Protocol version</label><input id="f-protocol" type="text" name="protocol"></div>
+    <div class="field"><label for="f-lighting">Lighting</label><input id="f-lighting" type="text" name="lighting" placeholder="top / transmitted / diffuse"></div>
+    <div class="field"><label for="f-angle">Angle</label><input id="f-angle" type="text" name="angle" placeholder="nadir (top-down)"></div>
+    <div class="field"><label for="f-resolution">Resolution</label><input id="f-resolution" type="text" name="resolution"></div>
+    <div class="field"><label for="f-background">Background</label><input id="f-background" type="text" name="background"></div>
+    <div class="field"><label for="f-license">License</label><input id="f-license" type="text" name="license"></div>
+    <div class="field"><label for="f-captured-by">Captured by</label><input id="f-captured-by" type="text" name="captured_by"></div>
+    <div class="field"><label for="f-captured-date">Captured date</label><input id="f-captured-date" type="text" class="date-input" name="captured_date"></div>
+    <div class="field"><label for="f-captured-time">Captured time</label><input id="f-captured-time" type="time" name="captured_time"></div>
+  </div>
+  <div class="field"><label><input type="checkbox" name="scale_bar" style="width:auto;"> Scale bar present</label></div>
+
+  <button class="btn" type="submit">Upload</button>
+</form>
+
+<script nonce="{{ csp_nonce() }}">
+(function () {
+  "use strict";
+  var container = document.getElementById("plate-rows");
+  var addBtn = document.getElementById("add-plate-row");
+  if (!container || !addBtn) return;
+
+  function updateRemoveButtons() {
+    var rows = container.querySelectorAll(".plate-row");
+    rows.forEach(function (row) {
+      var btn = row.querySelector(".remove-plate-row");
+      if (btn) btn.style.display = rows.length > 1 ? "" : "none";
+    });
+  }
+
+  addBtn.addEventListener("click", function () {
+    var rows = container.querySelectorAll(".plate-row");
+    var clone = rows[rows.length - 1].cloneNode(true);
+    clone.querySelectorAll("input").forEach(function (input) { input.value = ""; });
+    container.appendChild(clone);
+    updateRemoveButtons();
+  });
+
+  container.addEventListener("click", function (e) {
+    if (e.target.classList.contains("remove-plate-row")) {
+      var rows = container.querySelectorAll(".plate-row");
+      if (rows.length > 1) {
+        e.target.closest(".plate-row").remove();
+        updateRemoveButtons();
+      }
+    }
+  });
+})();
+</script>
+{% endblock %}

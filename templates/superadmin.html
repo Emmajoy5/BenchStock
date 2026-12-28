@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}Platform admin | {{ product_name }}{% endblock %}
+{% block content %}
+<h1>Platform admin</h1>
+{% set bk = backup_status() %}
+<div class="card"{% if bk.problems %} style="border-color:#dc2626;"{% endif %}>
+  <h2 style="margin-top:0;">Backups</h2>
+  {% if bk.last %}
+  <p>Newest: <strong>{{ bk.last.at }} UTC</strong> ({{ bk.age_hours }} hours ago), {{ bk.last.file }} in {{ bk.last.folder }},
+    {{ '{:,.1f}'.format(bk.last.size_bytes / 1048576) }} MB.</p>
+  {% if bk.check %}<p>Last trial restore: {{ bk.check.at }} UTC, {{ bk.check.archive }}: {{ 'worked' if bk.check.ok else 'FAILED' }} ({{ bk.check.detail }}).</p>{% endif %}
+  {% else %}<p>No backup has been recorded on this server.</p>{% endif %}
+  {% for p in bk.problems %}<p style="color:#b45309; margin:4px 0;"><strong>{{ p }}</strong></p>{% endfor %}
+  <p class="muted small" style="margin-bottom:0;">Run <span class="mono">python backup.py --keep 14 --verify</span> nightly from cron,
+    and copy the archives to another machine. <span class="mono">/health</span> reports the same for monitoring.</p>
+</div>
+<p class="muted">Every lab on this installation, with basic counts. Each lab's own catalog data
+  stays private to that lab. This page shows names and totals only, never a lab's records or photos. A lab
+  administrator's name appears here only when they ask for password help.</p>
+
+{% set pw_requests = platform_password_requests() %}
+{% if pw_requests %}
+<h2>Password help from lab administrators <span class="badge b-warn">{{ pw_requests|length }}</span></h2>
+<div class="card">
+  <p class="muted" style="margin-top:0;">A lab administrator who is locked out can ask here as well as asking any other
+    administrator in their lab. Check it is really them, for example by phone, before making a link. The lab sees that
+    you made it, and you never see the new password or the lab's records.</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Lab</th><th>Username</th><th>Full name</th><th>Asked</th><th></th></tr></thead>
+    <tbody>
+      {% for r in pw_requests %}
+      <tr>
+        <td>{{ r.lab_name }}</td><td>{{ r.username }}</td><td>{{ r.full_name or '' }}</td><td>{{ r.requested_at.replace('T', ' ') }}</td>
+        <td>
+          <form method="post" action="{{ url_for('pwreset.platform_link', request_id=r.request_id) }}" style="display:inline;">
+            {{ csrf_field() }}<button class="btn small" type="submit">Make reset link</button>
+          </form>
+          <form method="post" action="{{ url_for('pwreset.platform_dismiss', request_id=r.request_id) }}" style="display:inline;"
+                data-confirm="Dismiss this request?">
+            {{ csrf_field() }}<button class="btn secondary small" type="submit">Dismiss</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endif %}
+
+<h2>Activation codes</h2>
+<div class="card">
+  <p class="muted" style="margin-top:0;">A new lab can only be created with an activation code from you. Make one,
+    give it to the person setting up the lab, and they enter it at the sign-up page. Each code works once and
+    expires after {{ code_days }} days. {% if not code_required %}<strong>Note: activation codes are currently switched
+    off on this install (REQUIRE_ACTIVATION_CODE=0), so anyone can create a lab.</strong>{% endif %}
+    People joining an <em>existing</em> lab use that lab's join code instead, and its admin approves them.</p>
+  <form method="post" action="{{ url_for('superadmin_create_activation_code') }}" style="display:flex; gap:10px; align-items:end; flex-wrap:wrap;">
+    {{ csrf_field() }}
+    <div class="field" style="margin-bottom:0;">
+      <label for="f-note">Who is it for? (optional note)</label>
+      <input id="f-note" type="text" name="note" maxlength="120" placeholder="e.g. Riverside QC lab - Dr Smith">
+    </div>
+    <button class="btn" type="submit">Create activation code</button>
+  </form>
+  {% if codes %}
+  <table style="margin-top:14px;">
+    <thead><tr><th>Code</th><th>Note</th><th>Created</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+      {% for c in codes %}
+      <tr>
+        <td style="font-weight:700; letter-spacing:.08em;">{{ c.code }}</td>
+        <td>{{ c.note or '' }}</td>
+        <td>{{ c.created_at }}</td>
+        <td>
+          {% if c.state == 'unused' %}<span class="badge b-good">unused (until {{ c.expires_at }})</span>
+          {% elif c.state == 'used' %}<span class="badge b-muted">used by {{ c.used_by_name or 'a lab' }}</span>
+          {% else %}<span class="badge b-muted">expired</span>{% endif %}
+        </td>
+        <td>
+          {% if c.state != 'used' %}
+          <form method="post" action="{{ url_for('superadmin_revoke_activation_code', code_id=c.code_id) }}" style="display:inline;">
+            {{ csrf_field() }}<button class="btn secondary small" type="submit">Revoke</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</div>
+
+<h2 id="messages">Messages {% if unread_messages %}<span class="badge b-warn">{{ unread_messages }} new</span>{% endif %}</h2>
+<div class="card">
+  <p class="muted" style="margin-top:0;">Messages sent from the <a href="{{ url_for('contact') }}">Contact page</a>,
+    including requests for activation codes. Reply by email if the sender left an address.</p>
+  {% for m in messages %}
+  <div style="border-top:1px solid var(--line); padding:12px 0;{% if m.is_read %} opacity:.65;{% endif %}">
+    <div class="small">
+      <strong>{{ category_labels.get(m.category, m.category) }}</strong>
+      {% if not m.is_read %}<span class="badge b-warn">new</span>{% endif %}
+      <span class="muted">&middot; {{ m.created_at }}
+        &middot; {{ m.name or 'No name given' }}{% if m.email %} &lt;{{ m.email }}&gt;{% endif %}
+        {% if m.username %}&middot; signed in as {{ m.username }}{% if m.lab_name %} ({{ m.lab_name }}){% endif %}{% else %}&middot; not signed in{% endif %}</span>
+    </div>
+    <p style="white-space:pre-wrap; margin:6px 0 8px;">{{ m.message }}</p>
+    <form method="post" action="{{ url_for('superadmin_message_action', message_id=m.message_id, action='unread' if m.is_read else 'read') }}" style="display:inline;">
+      {{ csrf_field() }}<button class="btn secondary small" type="submit">{{ 'Mark as new' if m.is_read else 'Mark as read' }}</button>
+    </form>
+    <form method="post" action="{{ url_for('superadmin_message_action', message_id=m.message_id, action='delete') }}" style="display:inline;"
+          data-confirm="Delete this message?">
+      {{ csrf_field() }}<button class="btn secondary small" type="submit">Delete</button>
+    </form>
+  </div>
+  {% else %}
+  <p class="muted" style="margin:0;">No messages yet.</p>
+  {% endfor %}
+</div>
+
+<h2>Labs</h2>
+<div class="card">
+  <table>
+    <thead><tr><th>Lab</th><th>Users</th><th>Strains</th><th>Created</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+      {% for t in tenants %}
+      <tr>
+        <td>{{ t.name }}</td>
+        <td>{{ t.user_count }}</td>
+        <td>{{ t.strain_count }}</td>
+        <td>{{ t.created_at }}</td>
+        <td>
+          {% if t.is_active %}<span class="badge b-good">active</span>
+          {% else %}<span class="badge b-muted">suspended</span>{% endif %}
+        </td>
+        <td>
+          <form method="post" action="{{ url_for('superadmin_toggle_tenant', tid=t.tenant_id) }}" style="display:inline;">
+            {{ csrf_field() }}
+            <button class="btn secondary small" type="submit">{{ 'Suspend' if t.is_active else 'Reactivate' }}</button>
+          </form>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6" class="muted">No labs have signed up yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

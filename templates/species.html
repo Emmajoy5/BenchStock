@@ -1,0 +1,603 @@
+{% extends "base.html" %}
+{% block title %}{{ org.full_name }} | {{ product_name }}{% endblock %}
+{% block content %}
+<script type="module" src="{{ url_for('static', filename='vendor/model-viewer.min.js') }}"></script>
+{% if not can_edit %}<style>main form[method="post"] { display:none; }</style>{% endif %}
+
+<div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;">
+  <div>
+    <p class="small muted" style="margin:0;">{{ cid }}
+      <a class="badge b-muted" href="{{ url_for('catalog', kind=rtype.key) }}">{{ rtype.label }}</a>
+      {% if rtype.microbe_tools %}{% if org.collection_type == 'validation' %}<span class="badge b-warn">validation / QC</span>
+      {% else %}<span class="badge b-muted">{{ org.collection_type }}</span>{% endif %}{% endif %}
+      {% if project %}<a class="badge b-good" href="{{ url_for('project_detail', project_id=project.project_id) }}">Project: {{ project.name }}</a>{% endif %}
+      {% if not can_edit %}<span class="badge b-muted">view only</span>{% endif %}
+    </p>
+    <h1>{{ org.full_name }}</h1>
+    {% if rtype.naming == 'organism' %}
+    <p class="muted">{{ org.genus }} {{ org.species }}{% if org.strain %} &middot; {{ org.strain }}{% endif %}
+      {% if org.ncbi_taxonomy_id %} &middot; NCBI txid {{ org.ncbi_taxonomy_id }}{% endif %}</p>
+    {% elif record_summary(rtype, values) %}
+    <p class="muted">{{ record_summary(rtype, values) }}</p>
+    {% endif %}
+    <p class="small" style="margin:6px 0 0;">
+      {% set dc = org.data_category or 'internal' %}
+      <span class="badge {{ 'b-bad' if dc == 'restricted' else ('b-warn' if dc == 'confidential' else ('b-good' if dc == 'public' else 'b-muted')) }}"
+            title="Data category">{{ data_category_labels.get(dc, dc) }} data</span>
+      {% if org.sample_source_type == 'lab' %}
+      <span class="muted">&middot; Source: another laboratory{% if sample_source_lab_name %}, {{ sample_source_lab_name }}{% endif %}</span>
+      {% elif org.sample_source_type %}
+      <span class="muted">&middot; Source: {{ source_labels.get(org.sample_source_type, org.sample_source_type)|lower }}{% if org.sample_source %}, {{ org.sample_source }}{% endif %}</span>
+      {% endif %}
+      {% for l in links if l.direction == 'out' and l.other %}
+      <span class="muted">&middot; {{ l.reads }} <a href="{{ url_for('species', cid=l.other.collection_id) }}">{{ l.other.full_name }}</a></span>
+      {% endfor %}
+    </p>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    {% if can_edit %}<a class="btn secondary" href="{{ url_for('edit_species', cid=cid) }}">Edit</a>{% endif %}
+    <a class="btn secondary" href="{{ url_for('print_labels', cid=cid) }}" target="_blank">Print label</a>
+    {% if rtype.microbe_tools %}
+    <form method="post" action="{{ url_for('generate', cid=cid) }}" style="display:inline;">
+      {{ csrf_field() }}
+      <button class="btn" type="submit">Generate 3D model</button>
+    </form>
+    {% endif %}
+    <a class="btn secondary" href="{{ url_for('history.record_history', cid=cid) }}">History</a>
+    {% if can_edit %}
+    <details style="display:inline-block; vertical-align:top;"><summary class="btn danger" style="list-style:none;">Delete</summary>
+      <form method="post" action="{{ url_for('delete_species', cid=cid) }}" class="card" style="margin-top:8px; max-width:360px;">
+        {{ csrf_field() }}
+        <label for="f-del-reason">Why is it being deleted?</label>
+        <input id="f-del-reason" name="reason" required minlength="3" maxlength="300" placeholder="e.g. entered twice, see BS-...">
+        <p class="small muted">It goes to the recycle bin with its photos, checks and links, and can be restored for
+          {{ recycle_days }} days.</p>
+        <button class="btn danger small" type="submit">Delete {{ cid }}</button>
+      </form>
+    </details>
+    {% endif %}
+  </div>
+</div>
+
+{% if org.notes %}<p>{{ org.notes }}</p>{% endif %}
+
+{% set where = storage_summary(org, True) %}
+{% if where or org.storage_format or org.storage_temp_c or org.date_stored or custom|selectattr('value')|list %}
+<div class="card" style="margin-bottom:16px;">
+  <div class="field-row">
+    {% if where %}<div><label>Storage</label><a href="{{ url_for('storage_map', box=org.storage_box or '', freezer=org.storage_freezer or '') }}">{{ where }}</a>{% if org.storage_location and org.storage_freezer %}<div class="small muted">{{ org.storage_location }}</div>{% endif %}</div>{% endif %}
+    {% if org.storage_format %}<div><label>Format</label>{{ org.storage_format }}</div>{% endif %}
+    {% if org.storage_temp_c %}<div><label>Storage temp</label>{{ org.storage_temp_c }} &deg;C</div>{% endif %}
+    {% if org.date_stored %}<div><label>Date stored</label>{{ org.date_stored }}</div>{% endif %}
+    {% for f in custom if f.value %}<div><label>{{ f.name }}</label>{{ f.value }}</div>{% endfor %}
+  </div>
+</div>
+{% endif %}
+
+{% include "_stock_panel.html" %}
+
+{% set shown = rtype.fields|rejectattr('kind', 'equalto', 'sequence')|selectattr('key', 'in', values)|list %}
+{% if shown %}
+<h2>{{ rtype.label }} details</h2>
+<div class="card">
+  <div class="field-row">
+    {% for f in shown %}
+    <div><label>{{ f.label }}</label>{% if f.kind == 'longtext' %}<div style="white-space:pre-wrap;">{{ values[f.key] }}</div>{% else %}{{ values[f.key] }}{% if f.unit %} {{ f.unit }}{% endif %}{% endif %}</div>
+    {% endfor %}
+  </div>
+  {% if rtype.mixs %}
+  {% set missing = mixs_missing(values) %}
+  <p class="small {{ 'muted' if not missing else '' }}" style="margin-bottom:0;">{% if missing %}Still needed for a BioSample: {{ missing|join(', ') }}.{% else %}All MIxS fields NCBI asks for are filled in.{% endif %}
+    <a href="{{ url_for('genomics.env_samples_mixs', project=org.project_id) }}">MIxS sheet for this project</a></p>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if seq.key %}
+<h2 id="sequence">Sequence</h2>
+<div class="card">
+  {% if seq.sequence %}
+  <p style="margin-top:0;"><strong>{{ "{:,}".format(seq.length) }} {{ 'nt' if seq.oligo else 'bp' }}</strong> &middot; GC {{ seq.gc }}%
+    {% if seq.oligo %}
+      {% if seq.oligo.tm is not none %}&middot; Tm {{ seq.oligo.tm }} &deg;C <span class="muted small">(nearest neighbour, 50 mM Na<sup>+</sup>, 250 nM oligo)</span>{% elif seq.oligo.tm_basic %}&middot; Tm about {{ seq.oligo.tm_basic }} &deg;C{% else %}&middot; <span class="muted">no Tm for sequences with ambiguous bases</span>{% endif %}
+    {% elif seq.circular is defined %}&middot; {{ 'circular' if seq.circular else 'linear' }}{% endif %}</p>
+  <pre class="seq">{{ seq.sequence if seq.length <= 3000 else seq.sequence[:3000] ~ '…' }}</pre>
+  {% if seq.oligo %}<p class="small" style="margin:6px 0 0;">Reverse complement: <span class="mono">{{ seq.oligo.revcomp }}</span></p>{% endif %}
+  {% if seq.map_svg %}<div class="plasmid-map-wrap">{{ seq.map_svg|safe }}</div>{% endif %}
+  {% if seq.cutters %}
+  <p class="small"><strong>Unique cutters:</strong> {% for c in seq.cutters %}{{ c.name }} ({{ "{:,}".format(c.position) }}){{ ', ' if not loop.last }}{% endfor %}</p>
+  {% elif seq.cutters is defined %}<p class="small muted">None of the {{ enzyme_count }} common enzymes checked cuts once.</p>{% endif %}
+  {% if seq.features %}
+  <details><summary>Features ({{ seq.features|length }})</summary>
+    <table class="stack small"><tr><th>Feature</th><th>Type</th><th>Position</th></tr>
+      {% for f in seq.features %}<tr><td>{{ f.label }}</td><td data-label="Type">{{ f.type }}</td><td data-label="Position">{{ "{:,}".format(f.start) }}..{{ "{:,}".format(f.end) }}{% if f.strand < 0 %} (reverse){% endif %}</td></tr>{% endfor %}
+    </table></details>
+  {% endif %}
+  <p class="small" style="margin-bottom:0;"><a href="{{ url_for('sequence_search', q=seq.sequence[:40] if seq.oligo else '') }}">Search other records for this sequence</a>
+    &middot; <a href="{{ url_for('record_fasta', cid=cid) }}">Download FASTA</a></p>
+  {# Opens NCBI's own BLAST form with the sequence already in it. The search is not
+     started here: the person chooses the database and presses the button at NCBI, so
+     nothing is sent anywhere until they decide to send it. #}
+  <form method="post" action="https://blast.ncbi.nlm.nih.gov/Blast.cgi" target="_blank" rel="noopener"
+        style="margin:8px 0 0;">
+    <input type="hidden" name="PAGE_TYPE" value="BlastSearch">
+    <input type="hidden" name="PAGE" value="Nucleotides">
+    <input type="hidden" name="PROGRAM" value="blastn">
+    <input type="hidden" name="BLAST_PROGRAMS" value="megaBlast">
+    <input type="hidden" name="DATABASE" value="core_nt">
+    <input type="hidden" name="QUERY" value="&gt;{{ cid }} {{ org.full_name or '' }}
+{{ seq.sequence }}">
+    <button class="btn secondary small" type="submit">BLAST this sequence at NCBI</button>
+    <span class="muted small">Opens NCBI in a new tab with the sequence filled in. It leaves your
+      laboratory only when you press the button there.</span>
+  </form>
+  {% else %}
+  <p class="muted" style="margin-top:0;">No sequence yet.</p>
+  {% endif %}
+  {% if can_edit %}
+  <details style="margin-top:10px;"><summary>{{ 'Replace the sequence from a file' if seq.sequence else 'Add the sequence from a file' }}</summary>
+    <form method="post" action="{{ url_for('record_sequence_upload', cid=cid) }}" enctype="multipart/form-data" style="margin-top:10px;">
+      {{ csrf_field() }}
+      <div class="field"><label for="f-seqfile">GenBank or FASTA file</label><input id="f-seqfile" type="file" name="seqfile" accept=".gb,.gbk,.genbank,.fa,.fasta,.fna,.txt" required>
+        <p class="muted small" style="margin:4px 0 0;">From SnapGene, Benchling, ApE or NCBI, export as GenBank to keep the features for the map. Up to 2 MB.</p></div>
+      <button class="btn secondary small" type="submit">Upload</button>
+    </form>
+  </details>
+  {% if ncbi_lookups_on() %}
+  <details style="margin-top:6px;"><summary>{{ 'Replace it from a GenBank accession' if seq.sequence else 'Fetch it from a GenBank accession' }}</summary>
+    <form method="post" action="{{ url_for('genomics.record_sequence_from_genbank', cid=cid) }}" style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end;">
+      {{ csrf_field() }}
+      <div class="field" style="margin:0;"><label for="f-gbacc">Accession</label><input id="f-gbacc" type="text" name="accession" required placeholder="e.g. MN908947.3" autocomplete="off"></div>
+      <button class="btn secondary small" type="submit">Fetch from NCBI</button>
+    </form>
+    <p class="muted small" style="margin:4px 0 0;">The sequence and its features come from NCBI, up to 2 Mb. The history notes the accession.</p>
+  </details>
+  {% endif %}
+  {% endif %}
+</div>
+{% endif %}
+
+<h2 id="links">Linked records</h2>
+<div class="card">
+  {% if links %}
+  <ul style="margin-top:0;padding-left:18px;">
+    {% for l in links %}
+    <li>{{ l.reads }}
+      {% if l.other %}<a href="{{ url_for('species', cid=l.other.collection_id) }}">{{ l.other.collection_id }}</a> {{ l.other.full_name }} <span class="muted small">({{ type_labels().get(l.other.record_type, l.other.record_type) }})</span>
+      {% else %}<span class="muted">a record in a project you don't have access to</span>{% endif %}
+      {% if can_edit %}
+      <form method="post" action="{{ url_for('record_link_delete', cid=cid, link_id=l.link_id) }}" style="display:inline;" data-confirm="Remove this link? Both records stay.">
+        {{ csrf_field() }}<button class="btn small secondary" type="submit">Remove</button></form>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="muted" style="margin-top:0;">Not linked to other records.</p>{% endif %}
+  {% if can_edit %}
+  <form method="post" action="{{ url_for('record_link_add', cid=cid) }}" class="field-row" style="align-items:flex-end;">
+    {{ csrf_field() }}
+    <div class="field"><label for="f-link-relation">This {{ rtype.label|in_sentence }} is</label>
+      <select id="f-link-relation" name="link_relation">
+        {% for key, words in relations.items() %}<option value="{{ key }}">{{ words[0]|lower }}</option>{% endfor %}
+      </select></div>
+    <div class="field"><label for="f-link-to">Record ID</label><input id="f-link-to" type="text" name="link_to" required placeholder="e.g. BS-ENV-0004"></div>
+    <div class="field"><button class="btn secondary small" type="submit">Link</button></div>
+  </form>
+  <p class="small" style="margin-bottom:0;">Add a new record linked to this one:
+    {% if rtype.category == 'samples' %}<a href="{{ url_for('add_species', type='microbial_strain', link_to=cid, link_relation='isolated_from', project=org.project_id) }}">an isolate</a> &middot; {% endif %}
+    <a href="{{ url_for('add_species', type='nucleic_acid', link_to=cid, link_relation='extracted_from', project=org.project_id) }}">a DNA or RNA extract</a> &middot;
+    <a href="{{ url_for('add_species', link_to=cid, link_relation='derived_from', project=org.project_id) }}">something else</a></p>
+  {% endif %}
+</div>
+
+{% if rtype.microbe_tools or rtype.schedule or org.viability_category == 'periodic' %}
+<!-- Viability monitoring -->
+<h2>{{ 'Viability monitoring' if rtype.microbe_tools else rtype.schedule[0] if rtype.schedule else 'Maintenance' }}</h2>
+<div class="card">
+  <div class="field-row">
+    <div>
+      <label>Category</label>
+      {% if org.viability_category == 'periodic' %}<span class="badge b-warn">periodic</span>
+      {% elif org.viability_category == 'stable' %}<span class="badge b-good">stable</span>
+      {% elif org.viability_category == 'longTerm' %}<span class="badge b-muted">long-term storage</span>
+      {% else %}<span class="badge b-muted">unknown</span>{% endif %}
+    </div>
+    {% if org.viability_category == 'periodic' %}
+    <div><label>{{ 'Revival interval' if rtype.microbe_tools else 'Every' }}</label>{% if org.revival_interval_days %}{{ org.revival_interval_days }} days{% else %}n/a{% endif %}</div>
+    <div><label>Status</label>
+      {% set badge = revival_badge(revival) %}
+      <span class="badge {{ badge.cls }}">{{ badge.label }}</span>
+    </div>
+    <div><label>{{ 'Last revival' if rtype.microbe_tools else 'Last done' }}</label>{{ org.last_revival_date or 'never logged' }}{% if org.last_revival_time %} {{ org.last_revival_time }}{% endif %}
+      {% if org.growth_success %} &middot; <span class="{% if org.growth_success=='pass' %}badge b-good{% else %}badge b-bad{% endif %}">{{ org.growth_success }}</span>{% endif %}
+    </div>
+    {% if rtype.microbe_tools %}<div><label>Last colony count</label>{{ org.colony_count if org.colony_count is not none else 'n/a' }}</div>{% endif %}
+    {% endif %}
+  </div>
+  {% if org.contamination_notes %}<p class="small muted">Contamination notes: {{ org.contamination_notes }}</p>{% endif %}
+
+  {% if org.viability_category == 'periodic' %}
+  <details style="margin-top:14px;">
+    <summary style="cursor:pointer;color:var(--accent);">{{ 'Log a revival check' if rtype.microbe_tools else 'Log ' ~ (rtype.schedule[0]|lower if rtype.schedule else 'a check') }}</summary>
+    <form method="post" action="{{ url_for('log_revival', cid=cid) }}" style="margin-top:12px;">
+      {{ csrf_field() }}
+      <div class="field-row">
+        <div class="field">
+          <label for="f-revival-date">Date</label>
+          <input id="f-revival-date" type="text" class="date-input" name="revival_date" value="{{ today if today else '' }}">
+        </div>
+        <div class="field">
+          <label for="f-revival-time">Time</label>
+          <input id="f-revival-time" type="time" name="revival_time">
+        </div>
+        <div class="field">
+          <label for="f-performed-by">Performed by</label>
+          <input id="f-performed-by" type="text" name="performed_by" placeholder="Your name">
+        </div>
+        <div class="field">
+          <label for="f-growth-success">{{ 'Growth result' if rtype.microbe_tools else 'Result' }}</label>
+          <select id="f-growth-success" name="growth_success">
+            <option value="">Select</option>
+            <option value="pass">Pass</option>
+            <option value="fail">Fail</option>
+          </select>
+        </div>
+        {% if rtype.microbe_tools %}
+        <div class="field">
+          <label for="f-colony-count">Colony count</label>
+          <input id="f-colony-count" type="number" name="colony_count" min="0" step="1" placeholder="e.g. 42">
+        </div>
+        {% endif %}
+      </div>
+      <div class="field">
+        <label for="f-contamination-notes">{{ 'Contamination notes' if rtype.microbe_tools else 'Notes' }} (optional)</label>
+        <textarea id="f-contamination-notes" name="contamination_notes" rows="2"></textarea>
+      </div>
+      <button class="btn" type="submit">Log check</button>
+    </form>
+  </details>
+
+  {% if revivals %}
+  <table style="margin-top:14px;">
+    <tr><th>Date</th><th>Time</th><th>Result</th>{% if rtype.microbe_tools %}<th>Colony count</th>{% endif %}<th>Performed by</th><th>Notes</th><th>Logged</th>{% if can_edit %}<th></th>{% endif %}</tr>
+    {% for r in revivals %}
+    <tr{% if r.voided_at %} class="muted voided"{% endif %}>
+      <td>{{ r.revival_date }}</td>
+      <td>{{ r.revival_time or 'n/a' }}</td>
+      <td>{% if r.growth_success %}<span class="{% if r.growth_success=='pass' %}badge b-good{% else %}badge b-bad{% endif %}">{{ r.growth_success }}</span>{% else %}n/a{% endif %}</td>
+      {% if rtype.microbe_tools %}<td>{{ r.colony_count if r.colony_count is not none else 'n/a' }}</td>{% endif %}
+      <td>{{ r.performed_by or 'n/a' }}</td>
+      <td class="small">{{ r.contamination_notes or 'n/a' }}</td>
+      <td class="small muted">{{ r.created_at or 'n/a' }}{% if r.entered_by_user %}<br>by {{ r.entered_by_user }}{% endif %}</td>
+      {% if can_edit %}<td>
+        {% if r.voided_at %}<span class="badge b-muted">voided</span><div class="small">{{ r.void_reason }} ({{ r.voided_by }}, {{ r.voided_at[:16] }})</div>
+        {% else %}
+        <details><summary class="small">Void</summary>
+          <form method="post" action="{{ url_for('void_revival', cid=cid, log_id=r.log_id) }}" style="margin-top:6px;">
+            {{ csrf_field() }}
+            <input name="reason" required placeholder="Why is this entry wrong?" aria-label="Reason" style="width:180px;">
+            <button class="btn small danger" type="submit">Void</button>
+          </form></details>
+        {% endif %}
+      </td>{% endif %}
+    </tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+  {% endif %}
+</div>
+
+{% endif %}
+
+{% if rtype.microbe_tools %}
+<!-- Gram stain -->
+<h2>Gram stain</h2>
+<div class="card">
+  <div class="field-row">
+    <div><label>Current result</label>
+      {% if org.gram_stain == 'positive' %}<span class="badge b-good">positive</span>
+      {% elif org.gram_stain == 'negative' %}<span class="badge b-warn">negative</span>
+      {% elif org.gram_stain == 'variable' %}<span class="badge b-muted">variable</span>
+      {% elif org.gram_stain == 'not_done' %}<span class="badge b-muted">not done</span>
+      {% else %}<span class="badge b-muted">not recorded</span>{% endif %}
+    </div>
+  </div>
+
+  <details style="margin-top:14px;">
+    <summary style="cursor:pointer;color:var(--accent);">Log a Gram stain</summary>
+    <form method="post" action="{{ url_for('log_gram_stain', cid=cid) }}"
+          enctype="multipart/form-data" style="margin-top:12px;">
+      {{ csrf_field() }}
+      <div class="field-row">
+        <div class="field">
+          <label for="f-result">Result</label>
+          <select id="f-result" name="result">
+            <option value="">Select</option>
+            {% for g in gram_choices %}<option value="{{ g }}">{{ g }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="f-stain-date">Stain date</label>
+          <input id="f-stain-date" type="text" class="date-input" name="stain_date" value="{{ today if today else '' }}">
+        </div>
+        <div class="field">
+          <label for="f-stain-time">Time</label>
+          <input id="f-stain-time" type="time" name="stain_time">
+        </div>
+        <div class="field">
+          <label for="f-stained-by">Stained by</label>
+          <input id="f-stained-by" type="text" name="stained_by" placeholder="Your name">
+        </div>
+        <div class="field">
+          <label for="f-magnification">Magnification</label>
+          <input id="f-magnification" type="text" name="magnification" placeholder="e.g. 1000x oil immersion">
+        </div>
+      </div>
+      <div class="field">
+        <label for="f-image">Micrograph (optional)</label>
+        <input id="f-image" type="file" name="image" accept="image/*">
+      </div>
+      <div class="field">
+        <label for="f-notes">Notes (optional)</label>
+        <textarea id="f-notes" name="notes" rows="2" style="width:100%;"></textarea>
+      </div>
+      <button class="btn" type="submit">Save Gram stain</button>
+    </form>
+  </details>
+
+  {% if gram_images %}
+  <div class="field-row" style="margin-top:14px;">
+    {% for g in gram_images %}
+    <div class="card" style="flex:1;min-width:220px;">
+      {% if g.file_path %}
+      <img src="{{ url_for('serve_upload', fn=g.file_path|basename) }}" alt="Gram stain micrograph"
+           style="width:100%;max-width:220px;height:160px;object-fit:cover;border-radius:8px;background:#0a0e17;">
+      {% endif %}
+      <p class="small" style="margin:8px 0 0;">
+        {% if g.result == 'positive' %}<span class="badge b-good">positive</span>
+        {% elif g.result == 'negative' %}<span class="badge b-warn">negative</span>
+        {% elif g.result == 'variable' %}<span class="badge b-muted">variable</span>
+        {% elif g.result == 'not_done' %}<span class="badge b-muted">not done</span>
+        {% else %}<span class="badge b-muted">n/a</span>{% endif %}
+        &middot; {{ g.stain_date or 'n/a' }}{% if g.stain_time %} {{ g.stain_time }}{% endif %}
+      </p>
+      <p class="small muted" style="margin:4px 0 0;">
+        {{ g.stained_by or 'unknown' }}{% if g.magnification %} &middot; {{ g.magnification }}{% endif %}
+      </p>
+      {% if g.notes %}<p class="small" style="margin:4px 0 0;">{{ g.notes }}</p>{% endif %}
+      <p class="small muted" style="margin:4px 0 0;">Logged {{ g.created_at or 'n/a' }}</p>
+      <form method="post" action="{{ url_for('delete_gram_stain', cid=cid, image_id=g.image_id) }}" style="margin-top:8px;">
+        {{ csrf_field() }}
+        <button class="btn small secondary" type="submit">Delete</button>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="muted small" style="margin-top:10px;">No Gram stain recorded yet.</p>
+  {% endif %}
+</div>
+
+{% endif %}
+
+<!-- Accessions / tags / brewing relevance -->
+<div class="field-row">
+  <div class="card">
+    <h2 style="margin-top:0;">Accessions</h2>
+    {% if accs %}
+      {% for a in accs %}
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;">
+          <span>{{ a.culture_collection }} {{ a.accession_number }}</span>
+          <form method="post" action="{{ url_for('delete_accession', cid=cid, accession_id=a.accession_id) }}">
+            {{ csrf_field() }}
+            <button class="btn small secondary" type="submit">Remove</button>
+          </form>
+        </div>
+      {% endfor %}
+    {% else %}<p class="muted small">No accessions recorded.</p>{% endif %}
+    {% if tags %}
+      <div style="margin-top:10px;">{% for t in tags %}<span class="tag">{{ t.tag }}</span>{% endfor %}</div>
+    {% endif %}
+  </div>
+
+</div>
+
+<!-- Sequencing and genomic data -->
+<h2>Sequencing data</h2>
+<div class="card">
+  {% if sequences %}
+  <div class="table-scroll">
+  <table class="stack">
+    <tr><th>Record</th><th>Type</th><th>Accessions</th></tr>
+    {% for q in sequences %}
+    <tr>
+      <td><a href="{{ url_for('genomics.sequence', seq_id=q.seq_id) }}">{{ seq_label(q.seq_id) }}</a> {{ q.title }}</td>
+      <td data-label="Type">{{ seq_type_labels.get(q.seq_type, q.seq_type) }}{% if q.platform %}, {{ q.platform }}{% endif %}</td>
+      <td data-label="Accessions">{% for acc in [q.bioproject, q.biosample, q.assembly] if acc %}{{ acc }}{{ ', ' if not loop.last }}{% endfor %}{% if q.genbank %}{% if q.bioproject or q.biosample or q.assembly %}, {% endif %}{{ q.genbank }}{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  {% else %}
+  <p class="muted" style="margin-top:0;">No sequencing data recorded for this {{ rtype.label|in_sentence }}.
+    A sequence record holds the run and its platform, the BioProject, BioSample, GenBank and
+    assembly accessions, and the data itself: an assembly or annotation file can be uploaded and
+    kept here, and raw reads are recorded as a path and a checksum where the lab keeps them.</p>
+  {% endif %}
+  {% if can_edit %}<a class="btn secondary small" href="{{ url_for('genomics.sequence_new', cid=cid) }}">Add sequence or genomic data</a>{% endif %}
+</div>
+
+{% if rtype.microbe_tools %}
+<h2>3D models</h2>
+{% if models %}
+<div class="field-row">
+  {% for mdl in models %}
+  <div class="card">
+    <p class="small muted" style="margin:0 0 8px;">{{ mdl.model_type }} &middot; {{ mdl.source }}
+      {% if mdl.is_watertight %}<span class="badge b-good">watertight</span>{% else %}<span class="badge b-warn">check mesh</span>{% endif %}
+    </p>
+    {% set glb = mdl.file_path.rsplit('.',1)[0] + '.glb' %}
+    <model-viewer src="{{ url_for('serve_model', fn=glb|basename) }}"
+                  camera-controls auto-rotate
+                  camera-orbit="{{ '25deg 50deg 90%' if mdl.model_type != 'cell' else '20deg 70deg 105%' }}"
+                  environment-image="neutral" exposure="1.0" shadow-intensity="0.7" shadow-softness="1"
+                  class="mdl-viewer" style="width:100%;height:{{ 340 if mdl.model_type != 'cell' else 300 }}px;border-radius:10px;"></model-viewer>
+    <p class="viewer-msg small" hidden style="color:var(--warn);margin:6px 0 0;"></p>
+    <a class="btn small secondary" href="{{ url_for('serve_model', fn=mdl.file_path|basename) }}" style="margin-top:8px;">Download STL</a>
+    <button type="button" class="btn small secondary bg-toggle" style="margin-top:8px;">White background</button>
+  </div>
+  {% endfor %}
+  <script nonce="{{ csp_nonce() }}">
+  // Dark or white viewer background; the choice is remembered in this browser only.
+  (function () {
+    var DARK = 'radial-gradient(circle at 50% 38%, #1d2a40 0%, #0a0e17 75%)', LIGHT = '#ffffff';
+    function get() { try { return localStorage.getItem('mdlViewerBg') || 'dark'; } catch (e) { return 'dark'; } }
+    function set(v) { try { localStorage.setItem('mdlViewerBg', v); } catch (e) {} }
+    function apply(mode) {
+      document.querySelectorAll('.mdl-viewer').forEach(function (v) {
+        v.style.background = mode === 'light' ? LIGHT : DARK;
+        v.style.border = mode === 'light' ? '1px solid #dfe5ee' : 'none';
+      });
+      document.querySelectorAll('.bg-toggle').forEach(function (b) {
+        b.textContent = mode === 'light' ? 'Dark background' : 'White background';
+      });
+    }
+    document.addEventListener('DOMContentLoaded', function () {
+      apply(get());
+      document.querySelectorAll('.bg-toggle').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var next = get() === 'light' ? 'dark' : 'light'; set(next); apply(next);
+        });
+      });
+    });
+  })();
+  // A blank dark box says nothing, so say why when a 3D preview can't show.
+  (function () {
+    function show(viewer, text) {
+      var msg = viewer.parentNode.querySelector('.viewer-msg');
+      if (msg) { msg.textContent = text; msg.hidden = false; }
+    }
+    window.addEventListener('load', function () {
+      var viewers = document.querySelectorAll('model-viewer');
+      if (!window.customElements || !customElements.get('model-viewer')) {
+        viewers.forEach(function (v) {
+          show(v, "The 3D viewer didn't load, so there's no preview here. You can still download the STL.");
+        });
+        return;
+      }
+      viewers.forEach(function (v) {
+        v.addEventListener('error', function () {
+          show(v, "This model couldn't be displayed (your browser may have 3D graphics turned off). You can still download the STL.");
+        });
+      });
+    });
+  })();
+  </script>
+</div>
+{% else %}
+<div class="card muted">No 3D models yet. Click "Generate 3D model" above, or upload a plate photo for a real photo-driven relief.</div>
+{% endif %}
+
+<!-- Lab images -->
+<h2>Images</h2>
+{% if can_edit %}<a class="btn secondary" href="{{ url_for('upload', cid=cid) }}">Upload an image</a>{% endif %}
+{% if imgs %}
+{% for img in imgs %}
+<div class="card" style="margin-top:14px;">
+  <div style="display:flex;gap:18px;flex-wrap:wrap;">
+    <img src="{{ url_for('serve_upload', fn=img.file_path|basename) }}" alt="{{ img.image_type or 'Culture plate' }} image"
+         style="width:220px;height:220px;object-fit:cover;border-radius:8px;background:#0a0e17;">
+    <div style="flex:1;min-width:240px;">
+      {% set kind = img.image_type or 'Culture plate' %}
+      {% set is_plate = kind == 'Culture plate' %}
+      <p class="small muted" style="margin:0 0 6px;">
+        <span class="badge">{{ kind }}</span>
+        Uploaded by {{ img.uploaded_by or 'unknown' }}{% if img.upload_timestamp %} on {{ img.upload_timestamp }}{% endif %}
+      </p>
+      <p class="small">
+        Media: <b>{{ img.media or 'n/a' }}</b> &middot; Conditions: <b>{{ img.atmosphere or 'n/a' }}</b>
+        {% if img.captured_date %} &middot; Captured {{ img.captured_date }}{% if img.captured_time %} {{ img.captured_time }}{% endif %}{% endif %}
+      </p>
+      {% if img.cv_morphology_json %}
+        {% set morph = img.cv_morphology_json | fromjson %}
+        <p class="small">Coverage: {{ morph.coverage_pct }}% &middot; {{ morph.elevation_desc }} &middot; {{ morph.margin_desc }}</p>
+      {% endif %}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center;">
+        {% if is_plate %}
+        <a class="btn small secondary" href="{{ url_for('build_plate_replica', cid=cid, image_id=img.image_id) }}">Build 3D model (optional)</a>
+        {% if ai_available() %}
+        <form method="post" action="{{ url_for('ai_qc_check', cid=cid, image_id=img.image_id) }}">
+          {{ csrf_field() }}
+          <button class="btn small secondary" type="submit">AI QC check</button>
+        </form>
+        {% endif %}
+        {% endif %}
+        <form method="post" action="{{ url_for('delete_image', cid=cid, image_id=img.image_id) }}"
+              data-confirm="Delete this image?">
+          {{ csrf_field() }}
+          <button class="btn small danger" type="submit">Delete</button>
+        </form>
+      </div>
+      {% if img.qc_status %}
+        <p class="small muted" style="margin-top:8px;">QC: <span class="badge {% if img.qc_status=='ok' %}b-good{% else %}b-warn{% endif %}">{{ img.qc_status }}</span> {{ img.qc_notes }}</p>
+      {% endif %}
+      <details style="margin-top:10px;">
+        <summary class="small" style="cursor:pointer;color:var(--accent);">Change media / conditions / capture details</summary>
+        <form method="post" action="{{ url_for('edit_plate_image', cid=cid, image_id=img.image_id) }}" style="margin-top:8px;">
+          {{ csrf_field() }}
+          <div class="field-row">
+            <div class="field"><label>Media</label><input aria-label="Media" type="text" name="media" value="{{ img.media or '' }}" placeholder="e.g. YPD agar" list="media-suggestions"></div>
+            <div class="field"><label>Conditions</label><input aria-label="Conditions" type="text" name="atmosphere" value="{{ img.atmosphere or '' }}" placeholder="aerobic / anaerobic" list="atmosphere-suggestions"></div>
+            <div class="field"><label>Captured date</label><input aria-label="Captured date" type="text" class="date-input" name="captured_date" value="{{ img.captured_date or '' }}"></div>
+            <div class="field"><label>Captured time</label><input aria-label="Captured time" type="time" name="captured_time" value="{{ img.captured_time or '' }}"></div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label>Protocol version</label><input aria-label="Protocol version" type="text" name="protocol" value="{{ img.capture_protocol_version or '' }}"></div>
+            <div class="field"><label>Lighting</label><input aria-label="Lighting" type="text" name="lighting" value="{{ img.lighting or '' }}"></div>
+            <div class="field"><label>Angle</label><input aria-label="Angle" type="text" name="angle" value="{{ img.angle or '' }}"></div>
+            <div class="field"><label>Resolution</label><input aria-label="Resolution" type="text" name="resolution" value="{{ img.resolution or '' }}"></div>
+            <div class="field"><label>Background</label><input aria-label="Background" type="text" name="background" value="{{ img.background or '' }}"></div>
+            <div class="field"><label>Captured by</label><input aria-label="Captured by" type="text" name="captured_by" value="{{ img.captured_by or '' }}"></div>
+          </div>
+          <button class="btn small secondary" type="submit">Save</button>
+        </form>
+      </details>
+      <details style="margin-top:10px;">
+        <summary class="small" style="cursor:pointer;color:var(--accent);">Background looks wrong? Mark it manually</summary>
+        <form method="post" action="{{ url_for('mark_background', cid=cid, image_id=img.image_id) }}" style="margin-top:8px;display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;">
+          {{ csrf_field() }}
+          <div class="field"><label>X (0-1, left=0)</label><input aria-label="X (0-1, left=0)" type="number" step="0.01" min="0" max="1" name="x" style="width:90px;"></div>
+          <div class="field"><label>Y (0-1, top=0)</label><input aria-label="Y (0-1, top=0)" type="number" step="0.01" min="0" max="1" name="y" style="width:90px;"></div>
+          <button class="btn small secondary" type="submit">Save marker</button>
+        </form>
+        {% if img.bg_marker_x is not none %}
+        <form method="post" action="{{ url_for('clear_background_marker', cid=cid, image_id=img.image_id) }}" style="margin-top:6px;">
+          {{ csrf_field() }}
+          <button class="btn small secondary" type="submit">Clear marker</button>
+        </form>
+        {% endif %}
+      </details>
+    </div>
+  </div>
+</div>
+{% endfor %}
+{% else %}
+<p class="muted">No plate images uploaded yet.</p>
+{% endif %}
+{% endif %}
+
+{% set changes = recent_changes(org, 5) %}
+<h2>Recent changes</h2>
+<div class="card">
+  {% if changes %}
+  {% from "_history_list.html" import history_list %}
+  {{ history_list(changes) }}
+  {% else %}<p class="muted" style="margin:0;">No changes recorded since history began.</p>{% endif %}
+  <p class="small" style="margin-bottom:0;"><a href="{{ url_for('history.record_history', cid=cid) }}">Full history</a></p>
+</div>
+
+<form method="post" action="{{ url_for('ai_species_draft', cid=cid) }}" style="margin-top:24px;">
+  {{ csrf_field() }}
+  <button class="btn secondary small" type="submit">AI-assist: draft notes for this record</button>
+</form>
+{% endblock %}

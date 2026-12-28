@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Sign up your lab | {{ product_name }}{% endblock %}
+{% block content %}
+<h1>Sign up</h1>
+
+<h2>Joining a lab that already exists?</h2>
+<p class="muted">If a colleague has already set up your lab, don't create a new one: a new lab starts empty and
+  is separate from theirs. Ask them for the <strong>join code</strong> (Admin page &gt; Join code) and enter it here;
+  an admin of that lab then approves you. You then create your own projects, or enter a project's access code to be given access to someone else's.</p>
+<form method="post" action="{{ url_for('signup') }}" class="card" style="max-width:420px;">
+  {{ csrf_field() }}
+  <div class="field">
+    <label for="f-join-code">Lab join code</label>
+    <input id="f-join-code" type="text" name="join_code" required placeholder="e.g. K7QM-4TXD" autocomplete="off" autocapitalize="characters">
+  </div>
+  <div class="field">
+    <label for="f-username">Your username</label>
+    <input id="f-username" type="text" name="username" required>
+  </div>
+  <div class="field">
+    <label for="f-full-name">Your full name (optional)</label>
+    <input id="f-full-name" type="text" name="full_name">
+  </div>
+  <div class="field">
+    <label for="f-password">Password</label>
+    <input id="f-password" type="password" name="password" minlength="8" required>
+    <div class="small muted">At least 8 characters.</div>
+  </div>
+  <button class="btn" type="submit">Request to join</button>
+</form>
+
+<h2 style="margin-top:28px;">Or set up a new lab</h2>
+<p class="muted">Set up your own private catalog on this installation. Your lab's records, photos,
+  and accounts are kept separate from every other lab on this install, so other labs cannot see or change your data
+  and you cannot see theirs. The data is stored on the computer or server that runs this installation, and the person
+  who manages it can open the files directly. See <a href="{{ url_for('about') }}">About</a> for details.</p>
+
+<form method="post" action="{{ url_for('signup') }}" class="card" style="max-width:420px;">
+  {{ csrf_field() }}
+  {% if code_required %}
+  <div class="field">
+    <label for="f-activation-code">Activation code</label>
+    <input id="f-activation-code" type="text" name="activation_code" required placeholder="e.g. K7QM4-TXD2R" autocomplete="off" autocapitalize="characters">
+    <p class="muted small" style="margin:4px 0 0;">Ask the platform administrator for one. Creating a lab needs their approval.</p>
+  </div>
+  {% endif %}
+  <div class="field">
+    <label for="f-lab-name">Lab name</label>
+    <input id="f-lab-name" type="text" name="lab_name" autofocus required placeholder="e.g. Riverside Brewing QC Lab">
+  </div>
+  <div class="field">
+    <label for="f-username-2">Your username</label>
+    <input id="f-username-2" type="text" name="username" required>
+    <p class="muted small" style="margin:4px 0 0;">Usernames are shared across every lab on this install, so pick one that isn't already taken.</p>
+  </div>
+  <div class="field">
+    <label for="f-full-name-2">Your full name (optional)</label>
+    <input id="f-full-name-2" type="text" name="full_name">
+  </div>
+  <div class="field">
+    <label for="f-password-2">Password</label>
+    <input id="f-password-2" type="password" name="password" minlength="8" required>
+    <div class="small muted">At least 8 characters.</div>
+  </div>
+  <div class="field" style="display:flex; align-items:center; gap:8px;">
+    <input type="checkbox" name="include_examples" id="include_examples" style="width:auto;">
+    <label for="include_examples" style="margin:0;">Include a few example records to look around with</label>
+  </div>
+  <button class="btn" type="submit">Create my lab</button>
+</form>
+<p class="muted small" style="margin-top:14px;">Already have an account? <a href="{{ url_for('login') }}">Log in</a> instead.</p>
+{% endblock %}

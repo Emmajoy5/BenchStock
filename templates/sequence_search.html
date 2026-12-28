@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Sequence search | {{ product_name }}{% endblock %}
+{% block content %}
+<h1>Sequence search</h1>
+<p class="muted">Finds plasmids, oligos and other records whose sequence contains yours, on either strand. Mismatches are substitutions only. Only records in your projects are searched.</p>
+<form method="get" class="card">
+  <div class="field"><label for="f-q">Sequence</label>
+    <textarea id="f-q" name="q" rows="3" class="mono" spellcheck="false" required placeholder="e.g. AGAGTTTGATCMTGGCTCAG">{{ raw }}</textarea></div>
+  <div class="field-row" style="align-items:flex-end;">
+    <div class="field"><label for="f-mm">Mismatches allowed</label>
+      <select id="f-mm" name="mismatches">{% for n in range(4) %}<option value="{{ n }}" {% if n == mismatches %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+    <div class="field"><button class="btn" type="submit">Search</button></div>
+  </div>
+</form>
+{% if error %}<p class="badge b-bad">{{ error }}</p>{% endif %}
+{% if query and not error %}
+<h2>{{ hits|length }} record{{ '' if hits|length == 1 else 's' }} with a match <span class="muted small">({{ searched }} searched, {{ query|length }} bases)</span></h2>
+{% if hits %}
+<div class="table-scroll">
+<table class="stack">
+  <tr><th>Record</th><th>Type</th><th>Where</th></tr>
+  {% for h in hits %}
+  <tr>
+    <td><a href="{{ url_for('species', cid=h.cid) }}">{{ h.cid }}</a> {{ h.name }} <span class="muted small">({{ "{:,}".format(h.length) }} bp)</span></td>
+    <td data-label="Type">{{ type_labels().get(h.record_type, h.record_type) }}</td>
+    <td data-label="Where">{% for m in h.matches %}{{ "{:,}".format(m.start) }}..{{ "{:,}".format(m.end) }} {{ 'forward' if m.strand > 0 else 'reverse' }}{% if m.mismatches %}, {{ m.mismatches }} mismatch{{ 'es' if m.mismatches > 1 }}{% if not m.three_prime_ok %} <span class="badge b-warn" title="A mismatch in the last five bases at the 3' end: as a primer it would probably not extend here.">3' end</span>{% endif %}{% endif %}{{ '; ' if not loop.last }}{% endfor %}{% if h.more %}; and {{ h.more }} more{% endif %}</td>
+  </tr>
+  {% endfor %}
+</table>
+</div>
+{% if hits|length >= limit %}<p class="muted small">Showing the first {{ limit }} records. Make the sequence longer or allow fewer mismatches.</p>{% endif %}
+{% else %}<p class="muted">No match.</p>{% endif %}
+{% endif %}
+{% endblock %}

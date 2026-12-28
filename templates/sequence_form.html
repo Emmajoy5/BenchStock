@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit ' ~ seq_label(q.seq_id) if q else 'New sequence record' }} | {{ product_name }}{% endblock %}
+{% block content %}
+{% macro val(key) -%}{{ form[key] if key in form else (q[key] if q and q[key] is not none else '') }}{%- endmacro %}
+<p class="small muted" style="margin:0;"><a href="{{ url_for('genomics.sequences') }}">&larr; Sequence data</a></p>
+<h1>{{ 'Edit ' ~ seq_label(q.seq_id) if q else 'New sequence record' }}</h1>
+<form method="post" class="card">
+  {{ csrf_field() }}
+  {% if ncbi_on %}
+  <div class="field-row" style="align-items:flex-end; background:var(--soft, #f4f7fb); padding:10px 12px; border-radius:8px; margin-bottom:12px;">
+    <div class="field" style="flex:2; margin:0;"><label for="ncbi_accession">Fill in from NCBI</label>
+      <input id="ncbi_accession" type="text" name="ncbi_accession" value="{{ form.get('ncbi_accession', '') }}" placeholder="GCA_000005845.2 or CP012345.1" autocomplete="off">
+      <p class="muted small" style="margin:4px 0 0;">An assembly or GenBank accession. Only empty fields are filled; nothing is saved until you press Save.</p></div>
+    <div class="field" style="margin:0;"><button class="btn secondary" type="submit" name="ncbi_fill" value="1" formnovalidate>Fill in</button></div>
+  </div>
+  {% if filled %}<p class="small" role="status">Filled in: {{ filled|join(', ') }}. Check them, then save.</p>{% endif %}
+  {% endif %}
+  <div class="field-row">
+    <div class="field" style="flex:2;"><label for="title">Title</label>
+      <input id="title" type="text" name="title" required maxlength="200" value="{{ val('title') }}" placeholder="Draft genome of isolate RZ-14"></div>
+    <div class="field"><label for="project_id">Project</label>
+      <select id="project_id" name="project_id" required>
+        {% for p in projects %}<option value="{{ p.project_id }}" {% if (val('project_id')|string) == (p.project_id|string) %}selected{% endif %}>{{ p.name }}</option>{% endfor %}
+      </select></div>
+  </div>
+  <div class="field-row">
+    <div class="field"><label for="seq_type">Type</label>
+      <select id="seq_type" name="seq_type" required><option value="">Choose</option>
+        {% for k, label in seq_types %}<option value="{{ k }}" {% if val('seq_type') == k %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select></div>
+    <div class="field"><label for="platform">Platform</label>
+      <select id="platform" name="platform"><option value="">Not recorded</option>
+        {% for p in platforms %}<option value="{{ p }}" {% if val('platform') == p %}selected{% endif %}>{{ p }}</option>{% endfor %}
+      </select></div>
+    <div class="field"><label for="target_gene">Target gene (amplicons)</label>
+      <input id="target_gene" type="text" name="target_gene" value="{{ val('target_gene') }}" placeholder="16S rRNA V4"></div>
+    <div class="field"><label for="run_date">Sequenced on</label>
+      <input id="run_date" type="text" name="run_date" class="date-input" value="{{ val('run_date') }}" placeholder="YYYY-MM-DD"></div>
+  </div>
+  <h2 style="font-size:1.05rem;">Made from</h2>
+  <div class="field-row">
+    <div class="field"><label for="collection_id">Record ID (strain, sample, extract or other)</label>
+      <input id="collection_id" type="text" name="collection_id" value="{{ form['collection_id'] if 'collection_id' in form else (linked_cid or '') }}" placeholder="BS-PSEFLU-001 or BS-ENV-0004"></div>
+    <div class="field"><label for="extract_label">Extract label, if the extract is not a record</label>
+      <input id="extract_label" type="text" name="extract_label" value="{{ val('extract_label') }}" placeholder="EX-2026-031"></div>
+  </div>
+  <h2 style="font-size:1.05rem;">Public accessions</h2>
+  <p class="muted small" style="margin-top:0;">Checked for format. Leave empty until the data is released.</p>
+  <div class="field-row">
+    <div class="field"><label for="bioproject">BioProject</label><input id="bioproject" type="text" name="bioproject" value="{{ val('bioproject') }}" placeholder="PRJNA123456"></div>
+    <div class="field"><label for="biosample">BioSample</label><input id="biosample" type="text" name="biosample" value="{{ val('biosample') }}" placeholder="SAMN12345678"></div>
+    <div class="field"><label for="assembly">Assembly</label><input id="assembly" type="text" name="assembly" value="{{ val('assembly') }}" placeholder="GCA_000005845.2"></div>
+  </div>
+  <div class="field-row">
+    <div class="field"><label for="sra_runs">SRA runs (one or more)</label><input id="sra_runs" type="text" name="sra_runs" value="{{ val('sra_runs') }}" placeholder="SRR1234567, SRR1234568"></div>
+    <div class="field"><label for="genbank">GenBank (one or more)</label><input id="genbank" type="text" name="genbank" value="{{ val('genbank') }}" placeholder="CP012345.1"></div>
+  </div>
+  <h2 style="font-size:1.05rem;">Genome details</h2>
+  <p class="muted small" style="margin-top:0;">For a genome or assembly. Filled in from NCBI, or typed from your own assembly report.</p>
+  <div class="field-row">
+    {% for col, kind, label in genome_columns %}
+    <div class="field"><label for="{{ col }}">{{ label }}</label>
+      <input id="{{ col }}" type="text" name="{{ col }}" value="{{ val(col) }}"{% if kind != 'TEXT' %} inputmode="decimal"{% endif %}></div>
+    {% if loop.index == 4 %}</div><div class="field-row">{% endif %}
+    {% endfor %}
+  </div>
+  <div class="field"><label for="notes">Notes</label><textarea id="notes" name="notes" rows="3">{{ val('notes') }}</textarea></div>
+  <button class="btn" type="submit">Save</button>
+</form>
+{% endblock %}

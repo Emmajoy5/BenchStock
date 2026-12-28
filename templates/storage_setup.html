@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}Storage set-up | {{ product_name }}{% endblock %}
+{% block content %}
+<p class="small muted" style="margin:0;"><a href="{{ url_for('admin_home') }}">&larr; Admin</a></p>
+<h1>Storage set-up</h1>
+<p class="muted">List the lab's freezers and boxes once. When at least one box is on the list, the add and edit forms
+  offer these boxes instead of free text, and a position must exist in the chosen box.
+  {% if is_defined %}<strong>Defined storage is on.</strong>{% else %}<strong>Defined storage is off</strong>
+  until you add a box.{% endif %}</p>
+
+{% if typed %}
+<h2>Locations already typed on records</h2>
+<div class="card">
+  <p class="muted" style="margin-top:0;">Spellings that look like the same place are grouped. Choose the name to keep,
+    then save: every record is changed to it, and each change goes into the record's history.
+    Tick "add as a box" to put it on the list at the same time.</p>
+  <table class="stack">
+    <tr><th>Spellings on records</th><th>Keep as</th><th></th></tr>
+    {% for t in typed %}
+    <tr>
+      <td>{% for s in t.spellings %}<div><span class="mono">{{ s.freezer or '(no freezer)' }} / {{ s.rack or '-' }} / {{ s.box or '(no box)' }}</span>
+          <span class="muted small">{{ s.n }} record{{ '' if s.n == 1 else 's' }}</span></div>{% endfor %}
+        {% if t.spellings|length > 1 %}<span class="badge b-warn">{{ t.spellings|length }} spellings of one place?</span>{% endif %}
+        {% if t.defined %}<span class="badge b-good">on the list</span>{% endif %}</td>
+      <td colspan="2">
+        <form method="post" action="{{ url_for('storage.tidy') }}" style="display:flex; gap:6px; flex-wrap:wrap; align-items:end;">
+          {{ csrf_field() }}
+          <input type="hidden" name="key" value="{{ t.key }}">
+          <div class="field" style="margin:0;"><span class="small muted">Freezer</span><br><input name="freezer" aria-label="Freezer" value="{{ t.spellings[0].freezer }}" style="width:130px;" required></div>
+          <div class="field" style="margin:0;"><span class="small muted">Rack</span><br><input name="rack" aria-label="Rack" value="{{ t.spellings[0].rack }}" style="width:80px;"></div>
+          <div class="field" style="margin:0;"><span class="small muted">Box</span><br><input name="box" aria-label="Box" value="{{ t.spellings[0].box }}" style="width:110px;" required></div>
+          {% if not t.defined %}
+          <div class="field" style="margin:0;"><span class="small muted">Rows &times; columns</span><br>
+            <span style="display:flex; gap:4px;"><input name="rows" type="number" min="1" max="26" value="{{ t.rows }}" style="width:60px;" aria-label="Rows">
+            <input name="cols" type="number" min="1" max="99" value="{{ t.cols }}" style="width:60px;" aria-label="Columns"></span></div>
+          <label class="small" style="display:flex; gap:4px; align-items:center;"><input type="checkbox" name="define" value="1" checked> add as a box</label>
+          {% endif %}
+          <button class="btn small" type="submit">Save</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+
+<h2 id="move">Move a whole box</h2>
+<form method="post" action="{{ url_for('storage.move_box') }}" class="card" style="display:flex; gap:8px; flex-wrap:wrap; align-items:end;">
+  {{ csrf_field() }}
+  <div class="field" style="margin:0; min-width:220px;"><label for="mv-from">Box</label>
+    <select id="mv-from" name="from" required>
+      <option value="">Choose&hellip;</option>
+      {% for p in places %}<option value="{{ p|join('|') }}">{{ p|select|join(' / ') }}</option>{% endfor %}
+    </select></div>
+  <div class="field" style="margin:0;"><label for="mv-tf">To freezer</label>
+    {% if freezers %}<select id="mv-tf" name="to_freezer" required>{% for f in freezers if f.active %}<option>{{ f.name }}</option>{% endfor %}</select>
+    {% else %}<input id="mv-tf" name="to_freezer" required>{% endif %}</div>
+  <div class="field" style="margin:0;"><label for="mv-tr">Rack or shelf</label><input id="mv-tr" name="to_rack" style="width:100px;"></div>
+  <div class="field" style="margin:0;"><label for="mv-tb">New box name (optional)</label><input id="mv-tb" name="to_box" style="width:130px;"></div>
+  <button class="btn" type="submit">Move</button>
+  <p class="muted small" style="width:100%; margin:0;">Every record and aliquot in the box moves, positions unchanged, with an
+    entry in each record's history. For a failed freezer, print its <a href="{{ url_for('storage.freezer_report') }}">freezer list</a> first.</p>
+</form>
+
+<h2>Storage units: freezers, fridges, cupboards and preserved collections</h2>
+<div class="card">
+  {% if freezers %}
+  <table class="stack">
+    <tr><th>Name</th><th>Kind</th><th>Temperature</th><th>Room</th><th></th></tr>
+    {% for f in freezers %}
+    <tr{% if not f.active %} class="muted"{% endif %}>
+      <td colspan="4">
+        <form method="post" action="{{ url_for('storage.edit_freezer', freezer_id=f.freezer_id) }}" style="display:flex; gap:6px; flex-wrap:wrap; align-items:end;">
+          {{ csrf_field() }}
+          <input name="name" value="{{ f.name }}" aria-label="Name" style="width:150px;">
+          <select name="kind" aria-label="Kind"><option value=""></option>{% for k in kinds %}<option {{ 'selected' if f.kind == k }}>{{ k }}</option>{% endfor %}</select>
+          <input name="temperature" value="{{ f.temperature or '' }}" aria-label="Temperature" placeholder="e.g. -80" style="width:80px;">
+          <input name="room" value="{{ f.room or '' }}" aria-label="Lab or room" placeholder="Lab or room" style="width:150px;">
+          <button class="btn small secondary" type="submit">Save</button>
+          {% if not f.active %}<span class="badge b-muted">off the list</span>{% endif %}
+        </form>
+      </td>
+      <td>
+        <form method="post" action="{{ url_for('storage.edit_freezer', freezer_id=f.freezer_id) }}">
+          {{ csrf_field() }}<input type="hidden" name="action" value="toggle">
+          <button class="btn small secondary" type="submit">{{ 'Take off the list' if f.active else 'Put back' }}</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+  <form method="post" action="{{ url_for('storage.add_freezer') }}" style="display:flex; gap:8px; flex-wrap:wrap; align-items:end; margin-top:12px;">
+    {{ csrf_field() }}
+    <div class="field" style="margin:0;"><label for="nf-name">New freezer or place</label><input id="nf-name" name="name" required placeholder="e.g. -80 A"></div>
+    <div class="field" style="margin:0;"><label for="nf-kind">Kind</label><select id="nf-kind" name="kind"><option value=""></option>{% for k in kinds %}<option>{{ k }}</option>{% endfor %}</select></div>
+    <div class="field" style="margin:0;"><label for="nf-temp">Temperature &deg;C</label><input id="nf-temp" name="temperature" style="width:90px;"></div>
+    <div class="field" style="margin:0;"><label for="nf-room">Lab or room</label><input id="nf-room" name="room" style="width:150px;" placeholder="e.g. Micro lab, Chemistry lab"></div>
+    <button class="btn" type="submit">Add</button>
+  </form>
+</div>
+
+<h2>Boxes</h2>
+<div class="card">
+  {% if box_rows %}
+  <table class="stack">
+    <tr><th>Box</th><th>In use</th><th></th></tr>
+    {% for x in box_rows %}{% set b = x.b %}
+    <tr{% if not (b.active and b.freezer_active) %} class="muted"{% endif %}>
+      <td>
+        <form method="post" action="{{ url_for('storage.edit_box', box_id=b.box_id) }}" style="display:flex; gap:6px; flex-wrap:wrap; align-items:end;">
+          {{ csrf_field() }}
+          <span class="small" style="min-width:90px;">{{ b.freezer }}</span>
+          <input name="rack" value="{{ b.rack }}" aria-label="Rack" placeholder="Rack" style="width:80px;">
+          <input name="name" value="{{ b.name }}" aria-label="Box name" style="width:120px;">
+          <input name="rows" type="number" min="1" max="26" value="{{ b.rows }}" aria-label="Rows" style="width:60px;"> &times;
+          <input name="cols" type="number" min="1" max="99" value="{{ b.cols }}" aria-label="Columns" style="width:60px;">
+          <button class="btn small secondary" type="submit">Save</button>
+          {% if not b.active %}<span class="badge b-muted">off the list</span>{% endif %}
+        </form>
+      </td>
+      <td data-label="In use">{{ x.used }} of {{ b.rows * b.cols }}</td>
+      <td>
+        <form method="post" action="{{ url_for('storage.edit_box', box_id=b.box_id) }}">
+          {{ csrf_field() }}<input type="hidden" name="action" value="toggle">
+          <button class="btn small secondary" type="submit">{{ 'Take off the list' if b.active else 'Put back' }}</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  <p class="muted small">Renaming a box or freezer changes it on every record stored there. A box can't be made smaller
+    than the positions in use. Taking a box off the list keeps its records as they are.</p>
+  {% endif %}
+  {% if freezers %}
+  <form method="post" action="{{ url_for('storage.add_box') }}" style="display:flex; gap:8px; flex-wrap:wrap; align-items:end; margin-top:12px;">
+    {{ csrf_field() }}
+    <div class="field" style="margin:0;"><label for="nb-f">Storage unit</label>
+      <select id="nb-f" name="freezer_id" required>{% for f in freezers if f.active %}<option value="{{ f.freezer_id }}">{{ f.name }}</option>{% endfor %}</select></div>
+    <div class="field" style="margin:0;"><label for="nb-rack">Rack or shelf</label><input id="nb-rack" name="rack" style="width:100px;"></div>
+    <div class="field" style="margin:0;"><label for="nb-name">Box name</label><input id="nb-name" name="name" required style="width:130px;"></div>
+    <div class="field" style="margin:0;"><label for="nb-rows">Rows</label><input id="nb-rows" name="rows" type="number" min="1" max="26" value="9" style="width:70px;"></div>
+    <div class="field" style="margin:0;"><label for="nb-cols">Columns</label><input id="nb-cols" name="cols" type="number" min="1" max="99" value="9" style="width:70px;"></div>
+    <button class="btn" type="submit">Add box</button>
+  </form>
+  {% else %}
+  <p class="muted" style="margin:0;">Add a freezer first.</p>
+  {% endif %}
+</div>
+{% endblock %}

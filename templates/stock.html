@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Stock and tubes out | {{ product_name }}{% endblock %}
+{% block content %}
+<h1>Stock and tubes out</h1>
+<p class="muted">Records at or below their low-stock level, and every tube and aliquot taken out of storage and not yet put back.</p>
+
+<h2>Out of storage ({{ out|length }})</h2>
+<p class="small">{% if mine %}<a href="{{ url_for('stock.stock_home') }}">Show everyone's</a>{% else %}<a href="{{ url_for('stock.stock_home', mine='1') }}">Show only mine</a>{% endif %}</p>
+<div class="card">
+  {% if out %}
+  <table class="stack">
+    <tr><th>Tube</th><th>With</th><th>Since</th><th>Due back</th><th>For</th></tr>
+    {% for x in out %}
+    <tr><td><a href="{{ url_for('species', cid=x.org.collection_id) }}#storage">{{ x.what }}</a> {{ x.org.full_name }}<div class="small muted">{{ x.project or '' }}</div></td>
+      <td data-label="With">{{ x.by }}</td><td data-label="Since">{{ x.at }}</td>
+      <td data-label="Due back">{{ x.due or '' }}{% if x.late %} <span class="badge b-bad">late</span>{% endif %}</td>
+      <td data-label="For">{{ x.note or '' }}</td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted" style="margin:0;">Nothing is out.</p>{% endif %}
+</div>
+
+<h2>Low stock ({{ low|length }})</h2>
+<div class="card">
+  {% if low %}
+  <table class="stack">
+    <tr><th>Record</th><th>Left</th><th>Low at</th><th>Project</th></tr>
+    {% for x in low %}
+    <tr><td><a href="{{ url_for('species', cid=x.org.collection_id) }}#stock">{{ x.org.collection_id }}</a> {{ x.org.full_name }}</td>
+      <td data-label="Left"><strong>{{ fmt_amount(x.amount) }}</strong> {{ x.unit or '' }}</td>
+      <td data-label="Low at">{{ fmt_amount(x.org.stock_low) }}</td><td data-label="Project">{{ x.project or '' }}</td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted" style="margin:0;">Nothing is low. Set a low-stock level on a record's page to watch it.</p>{% endif %}
+</div>
+{% endblock %}

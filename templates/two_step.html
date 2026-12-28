@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Two-step sign-in | {{ product_name }}{% endblock %}
+{% block content %}
+<p class="small muted" style="margin:0;"><a href="{{ url_for('account') }}">&larr; My account</a></p>
+<h1>Two-step sign-in</h1>
+{% if enabled %}
+<div class="card" style="max-width:560px;">
+  <p style="margin-top:0;"><span class="badge b-good">on</span> You have {{ recovery_left }} unused recovery code{{ 's' if recovery_left != 1 }}.</p>
+  <form method="post" style="margin-bottom:14px;">
+    {{ csrf_field() }}<input type="hidden" name="action" value="new_codes">
+    <div class="field"><label for="pw1">Your password</label><input id="pw1" type="password" name="password" autocomplete="current-password" required></div>
+    <button class="btn secondary" type="submit">Make new recovery codes</button>
+    <span class="muted small">The old ones stop working.</span>
+  </form>
+  {% if not required %}
+  <form method="post" data-confirm="Switch two-step sign-in off?">
+    {{ csrf_field() }}<input type="hidden" name="action" value="disable">
+    <div class="field"><label for="pw2">Your password</label><input id="pw2" type="password" name="password" autocomplete="current-password" required></div>
+    <button class="btn secondary" type="submit">Switch two-step sign-in off</button>
+  </form>
+  {% else %}
+  <p class="muted small" style="margin-bottom:0;">Your lab requires two-step sign-in, so it stays on.</p>
+  {% endif %}
+</div>
+{% else %}
+<p class="muted" style="max-width:640px;">{% if required %}Your lab requires two-step sign-in for your account. {% endif %}
+  You will need an authenticator app on your phone, such as Microsoft Authenticator, Google Authenticator,
+  FreeOTP or a password manager that shows sign-in codes.</p>
+<div class="card" style="max-width:560px;">
+  <h2 style="margin-top:0;font-size:1.05rem;">1. Add {{ product_name }} to the app</h2>
+  {% if qr %}<div aria-label="QR code to scan with the authenticator app" role="img" style="max-width:220px;">{{ qr|safe }}</div>
+  <p class="muted small">Scan the code, or type this key into the app:</p>
+  {% else %}<p class="muted small">Type this key into the app (choose "enter a setup key"):</p>{% endif %}
+  <p><code style="font-size:1.05rem;word-break:break-all;">{{ secret_grouped }}</code></p>
+  <p class="muted small">Account: your username. Type: time-based.</p>
+  <h2 style="font-size:1.05rem;">2. Type the code the app shows</h2>
+  <form method="post">
+    {{ csrf_field() }}<input type="hidden" name="action" value="enable">
+    <div class="field"><label for="code">6-digit code</label>
+      <input id="code" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" required maxlength="7"></div>
+    <button class="btn" type="submit">Turn on two-step sign-in</button>
+  </form>
+</div>
+{% endif %}
+{% endblock %}

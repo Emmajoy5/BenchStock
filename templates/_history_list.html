@@ -1,0 +1,25 @@
+{# One list of changes (from audit.changes_for). show_record adds the record ID column. #}
+{% macro history_list(changes, show_record=False) %}
+<table class="stack history">
+  <tr><th>When (UTC)</th>{% if show_record %}<th>Record</th>{% endif %}<th>Who</th><th>What</th><th>Details</th></tr>
+  {% for c in changes %}
+  <tr>
+    <td class="small" style="white-space:nowrap;">{{ c.at }}</td>
+    {% if show_record %}<td data-label="Record">{% if c.key.startswith('SEQ-') and c.key[4:].isdigit() %}<a href="{{ url_for('genomics.sequence', seq_id=c.key[4:]|int) }}">{{ c.key }}</a>{% else %}<a href="{{ url_for('species', cid=c.key) }}">{{ c.key }}</a>{% endif %}<div class="small muted">{{ c.record }}</div></td>{% endif %}
+    <td data-label="Who">{{ c.who or 'n/a' }}</td>
+    <td data-label="What">{{ c.label }}</td>
+    <td data-label="Details">
+      {% if c.note %}<div>{{ c.note }}</div>{% endif %}
+      {% if c.fields %}
+      <table class="changes small">
+        {% for f in c.fields %}
+        <tr><td class="fname">{{ f.field }}</td>
+          <td><span class="was">{{ short_value(f.old) or '(empty)' }}</span> &rarr; <span class="now">{{ short_value(f.new) or '(empty)' }}</span></td></tr>
+        {% endfor %}
+      </table>
+      {% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+{% endmacro %}
