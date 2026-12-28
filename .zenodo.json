@@ -1,0 +1,43 @@
+{
+  "title": "BenchStock: an open, self-hosted stock, sample and project manager for research laboratories",
+  "description": "<p>BenchStock keeps a laboratory's working stocks in one place that the laboratory runs itself: microbial strains, plant lines, insect stocks, cell lines, plasmids, primers, DNA and RNA extracts, and biological and environmental samples. Each record carries a place rather than a note: a storage unit of fifteen kinds, from a -80 degree C freezer to liquid nitrogen, an incubator, a growth room, a herbarium press or preservation in formalin or ethanol, in a named laboratory and room, down to the box and the position in it, with aliquots counted separately and printed QR labels that a phone reads at the freezer.</p><p>Checks come due by kind: revivals for frozen strains, germination tests for seed lots, transfers for fly stocks, mycoplasma tests for cell lines. Box checks compare what is recorded against what is physically in a box. Sequencing records validate INSDC accessions, keep checksummed references to data held elsewhere, hold an assembly or annotation file directly, and open a sequence at NCBI BLAST on request. The molecular tools cover in silico PCR, virtual digests with a gel picture, primer pair checks for hairpins, dimers and melting temperature, and Sanger verification against a reference.</p><p>A project holds the work as well as the records: the stage it has reached and a diary of progress, a plan written by whoever is doing the study, assignments a supervisor sets with due dates, and comments between them. Access is set per project, every change is dated and attributed, nothing is deleted outright, and the catalogue is a single file on the laboratory's own computer. The optional AI features are off unless a laboratory supplies its own key; with no key, nothing is sent anywhere. A public demo mode lets anyone try it without installing it.</p>",
+  "upload_type": "software",
+  "license": "MIT",
+  "version": "5.8.0",
+  "language": "eng",
+  "access_right": "open",
+  "creators": [
+    {
+      "name": "Fajoyegbe, Emmanuel",
+      "affiliation": "Osun State University, Osogbo, Nigeria; Beavertown Brewery, London, United Kingdom",
+      "orcid": "0000-0002-6089-0100"
+    }
+  ],
+  "keywords": [
+    "laboratory information management",
+    "sample management",
+    "biobanking informatics",
+    "specimen provenance",
+    "culture collection",
+    "research data management",
+    "freezer inventory",
+    "plasmids",
+    "primers",
+    "Sanger sequencing",
+    "molecular biology",
+    "open source",
+    "self-hosted"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://emmajoy5.github.io/BenchStock/",
+      "relation": "isDocumentedBy",
+      "resource_type": "other"
+    },
+    {
+      "identifier": "10.5281/zenodo.24631696",
+      "relation": "isDerivedFrom",
+      "resource_type": "software"
+    }
+  ]
+}
