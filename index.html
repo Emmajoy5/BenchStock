@@ -179,7 +179,8 @@ footer p{margin:0 0 6px;max-width:60ch}
       <h1 id="h-hero">Every stock your group keeps, and where it came from.</h1>
       <p class="lead">BenchStock keeps a research group's strains, seed lots, fly stocks, cell lines, plasmids, primers, extracts and field samples in one searchable place. It links each field sample to its isolates, extracts and sequencing records, and shares it project by project. It is free, open source and runs on your own computer or server.</p>
       <div class="btns">
-        <a class="btn primary" href="#tour">Watch the 95 second tour</a>
+        <a class="btn primary" href="demo/">Click through the demo</a>
+        <a class="btn ghost" href="#tour">Watch the 53 second tour</a>
         <a class="btn ghost" href="#features">See what it does</a>
       </div>
     </div>
@@ -203,17 +204,17 @@ footer p{margin:0 0 6px;max-width:60ch}
 <section id="tour" aria-labelledby="h-tour">
   <div class="wrap grid">
     <div>
-      <h2 id="h-tour">The whole tool in 95 seconds</h2>
-      <p style="margin-top:16px">Captions carry the story, so it works with the sound off. Jump to any part:</p>
+      <h2 id="h-tour">The whole tool in 53 seconds</h2>
+      <p style="margin-top:16px">Recorded from the running software, with no sound. Jump to any part:</p>
       <ul class="chapters" id="chapters">
-        <li><button data-t="11"><span class="t">0:11</span>See every check that is coming due</button></li>
-        <li><button data-t="18"><span class="t">0:18</span>Add a plasmid with its own fields</button></li>
-        <li><button data-t="37"><span class="t">0:37</span>Draw a plasmid map from a GenBank file</button></li>
-        <li><button data-t="49"><span class="t">0:49</span>Primer Tm and sequence search</button></li>
-        <li><button data-t="58"><span class="t">0:58</span>Field samples, MIxS fields and links</button></li>
-        <li><button data-t="68"><span class="t">1:08</span>Projects and who can see what</button></li>
-        <li><button data-t="77"><span class="t">1:17</span>Find anything and print QR labels</button></li>
-        <li><button data-t="85"><span class="t">1:25</span>Import a spreadsheet, export everything</button></li>
+        <li><button data-t="0"><span class="t">0:00</span>See every check that is coming due</button></li>
+        <li><button data-t="7"><span class="t">0:07</span>Add a plasmid with its own fields</button></li>
+        <li><button data-t="14"><span class="t">0:14</span>Field samples, their fields and what they link to</button></li>
+        <li><button data-t="20"><span class="t">0:20</span>Sequencing records, accessions and data files</button></li>
+        <li><button data-t="26"><span class="t">0:26</span>Search a sequence for a primer</button></li>
+        <li><button data-t="32"><span class="t">0:32</span>A project: its plan, its progress, its assignments</button></li>
+        <li><button data-t="40"><span class="t">0:40</span>Find anything, and print QR labels</button></li>
+        <li><button data-t="48"><span class="t">0:48</span>Import a spreadsheet, export everything</button></li>
       </ul>
     </div>
     <div class="vwrap">
@@ -229,16 +230,16 @@ footer p{margin:0 0 6px;max-width:60ch}
   <div class="wrap">
     <div class="sec-head">
       <h2 id="h-feat">What it does for a research group</h2>
-      <p>Built around the questions a group asks about its freezers: what do we have, where is it, is it still good, where did it come from, and who can see it.</p>
+      <p>Built around the questions a group asks about its stocks: what do we have, where is it, is it still good, where did it come from, who is working on it, and who can see it.</p>
     </div>
 
     <div class="feat">
       <div class="txt">
         <h3>One catalogue for every kind of stock</h3>
-        <p class="soft">Nine kinds of record are built in: microbial strains, plant lines, insect stocks, cell lines, plasmids, oligos and primers, DNA and RNA extracts, biological samples and environmental samples. Each kind has its own fields, checked as they are entered, and every record has a freezer, box and position.</p>
+        <p class="soft">Nine kinds of record are built in: microbial strains, plant lines, insect stocks, cell lines, plasmids, oligos and primers, DNA and RNA extracts, biological samples and environmental samples. Each kind has its own fields, checked as they are entered, and every record has a place: a storage unit of fifteen kinds, from a &minus;80 freezer to liquid nitrogen, an incubator, a growth room, a herbarium press or preservation in formalin or ethanol, in a named lab and room, down to the box and the position in it.</p>
         <p class="soft">If your group keeps something else, an administrator can add a new kind of record with its own fields, and it works with search, storage, labels, import and export straight away.</p>
       </div>
-      <figure class="shot"><img src="assets/shot-catalog.webp" alt="Catalogue listing strains, plant lines, a fly stock, a cell line, samples, extracts, primers and plasmids in one table" loading="lazy" width="1200" height="1031"></figure>
+      <figure class="shot"><img src="assets/shot-catalog.webp" alt="Catalogue listing strains, plant lines, a fly stock, a cell line, samples, extracts, primers and plasmids in one table" loading="lazy" width="1200" height="1240"></figure>
     </div>
 
     <div class="feat flip">
@@ -246,7 +247,7 @@ footer p{margin:0 0 6px;max-width:60ch}
         <h3>Checks that come due, for each kind of stock</h3>
         <p class="soft">Revivals for frozen strains, germination tests for seed lots, transfers to fresh food for fly stocks and mycoplasma tests for cell lines. Set an interval on a record and the home page lists what is due, in amber five days ahead and in red when it is overdue. Each check is dated and carries the name of the person who logged it.</p>
       </div>
-      <figure class="shot"><img src="assets/shot-home.webp" alt="Home page listing a mycoplasma test, a revival, a fly transfer and a germination test by due date" loading="lazy" width="1200" height="825"></figure>
+      <figure class="shot"><img src="assets/shot-home.webp" alt="Home page listing a mycoplasma test, a revival, a fly transfer and a germination test by due date" loading="lazy" width="1200" height="1320"></figure>
     </div>
 
     <div class="feat">
@@ -256,8 +257,8 @@ footer p{margin:0 0 6px;max-width:60ch}
         <p class="soft">Isolates and extracts link back to the sample they came from. A sequencing record names what was sequenced, holds its BioProject, BioSample and run accessions, checked for format and linked to NCBI, and lists the data files by path and checksum. The files stay where they are.</p>
       </div>
       <div class="pair">
-        <figure class="shot"><img src="assets/shot-sample.webp" alt="Soil sample with its MIxS fields, linked isolates and extract, and its sequencing record" loading="lazy" width="1200" height="1298"><figcaption>A soil sample and everything linked to it</figcaption></figure>
-        <figure class="shot"><img src="assets/shot-seqrec.webp" alt="Sequencing record with accessions and two read files listed by path and checksum" loading="lazy" width="1200" height="773"><figcaption>Its 16S sequencing record</figcaption></figure>
+        <figure class="shot"><img src="assets/shot-sample.webp" alt="Soil sample with its MIxS fields, linked isolates and extract, and its sequencing record" loading="lazy" width="1200" height="2076"><figcaption>A soil sample and everything linked to it</figcaption></figure>
+        <figure class="shot"><img src="assets/shot-seqrec.webp" alt="Sequencing record with accessions and two read files listed by path and checksum" loading="lazy" width="1200" height="1236"><figcaption>Its 16S sequencing record</figcaption></figure>
       </div>
     </div>
 
@@ -268,8 +269,8 @@ footer p{margin:0 0 6px;max-width:60ch}
         <p class="soft">Ask which of your plasmids a primer binds: the sequence search looks through every sequence you can open, on both strands and across the origin, allowing up to three mismatches, and flags mismatches near the 3' end.</p>
       </div>
       <div class="pair">
-        <figure class="shot"><img src="assets/shot-plasmid.webp" alt="Plasmid page with its sequence, a circular map and its unique restriction sites" loading="lazy" width="1200" height="806"><figcaption>Map and unique cutters</figcaption></figure>
-        <figure class="shot"><img src="assets/shot-search.webp" alt="Sequence search finding the T7 promoter primer and the same site in three plasmids" loading="lazy" width="1200" height="675"><figcaption>Which plasmids does this primer bind?</figcaption></figure>
+        <figure class="shot"><img src="assets/shot-plasmid.webp" alt="Plasmid page with its sequence, a circular map and its unique restriction sites" loading="lazy" width="1200" height="1289"><figcaption>Map and unique cutters</figcaption></figure>
+        <figure class="shot"><img src="assets/shot-search.webp" alt="Sequence search finding the T7 promoter primer and the same site in three plasmids" loading="lazy" width="1200" height="900"><figcaption>Which plasmids does this primer bind?</figcaption></figure>
       </div>
     </div>
 
@@ -277,9 +278,10 @@ footer p{margin:0 0 6px;max-width:60ch}
       <div class="txt">
         <h3>Projects that only their members can see</h3>
         <p class="soft">Every record belongs to a project. Colleagues join with the project's code, and the owner approves each one as a viewer, who can read, or an editor, who can also make changes. Every request, approval and change of role is kept in the project's access history.</p>
-        <p class="soft">People outside a project cannot open, search or export its records. Shared freezers still work: a position used by a project you cannot see shows as taken, without saying what is in it. The lab head gets a report of who can see each project.</p>
+        <p class="soft">People outside a project cannot open, search or export its records. Shared storage still works: a position used by a project you cannot see shows as taken, without saying what is in it. The lab head gets a report of who can see each project.</p>
+        <p class="soft">A project also holds the work itself: the plan the student writes, the stage it has reached, the assignments a supervisor sets with their due dates, and the comments between them.</p>
       </div>
-      <figure class="shot"><img src="assets/shot-project.webp" alt="Project page with its members and roles, its access code and its access history" loading="lazy" width="1200" height="949"></figure>
+      <figure class="shot"><img src="assets/shot-project.webp" alt="Project page showing the plan, the stage reached with a progress bar, and assignments with their due dates" loading="lazy" width="1200" height="1518"></figure>
     </div>
 
     <div class="more">
@@ -288,6 +290,9 @@ footer p{margin:0 0 6px;max-width:60ch}
       <div><h3>Sign-in that suits your institution</h3><p>Passwords with lockout, optional two-step codes from an authenticator app, and sign-in with an institutional account through OpenID Connect. Forgotten passwords are reset with single-use links.</p></div>
       <div><h3>Several labs on one server</h3><p>One installation can serve several labs, each walled off from the others. The person who runs the server can suspend a lab but never sees its records.</p></div>
       <div><h3>Works on phones and tablets</h3><p>Pages are built to work on a phone, so you can look up a box or log a check at the bench. No app store, nothing to install.</p></div>
+      <div><h3>Projects that show where they are</h3><p>The home page lists the projects on the go with the stage each has reached, a rough percentage and the last thing that happened. Whoever is doing the work updates it from there, and every update is kept, so a project reads as a diary.</p></div>
+      <div><h3>Supervision built in</h3><p>A student writes the plan: the aim, the question, the approach and the dates. A supervisor sets assignments with due dates and comments on the work. Anything of yours that is late is on your home page.</p></div>
+      <div><h3>Sequence data on the record</h3><p>Accessions are checked against INSDC formats, an assembly or annotation can be kept on the record itself with its checksum, raw reads stay referenced where the lab holds them, and a sequence opens at NCBI BLAST when you ask it to.</p></div>
       <div><h3>Tools for microbial strains</h3><p>Strains keep the plate photographs, colony reading, 3D plate models and Gram stain history of the <a href="https://emmajoy5.github.io/MDL/">Microbial Digital Library</a>, the sister tool BenchStock grew from.</p></div>
     </div>
   </div>
@@ -301,7 +306,7 @@ footer p{margin:0 0 6px;max-width:60ch}
     </div>
     <table class="tested">
       <tbody>
-        <tr><th scope="row">Automated checks</th><td>961 checks in six test suites pass on version 5.2.0, covering accounts, projects, records, samples and sequencing data, sign-in, password resets, and backup and restore.</td></tr>
+        <tr><th scope="row">Automated checks</th><td>1,433 checks in thirteen test suites pass on version 5.8.0, covering accounts, projects and supervision, records, samples and sequencing data, storage, sign-in, password resets, accessibility, concurrent use, and backup and restore.</td></tr>
         <tr><th scope="row">Who can see what</th><td>Every kind of record, photo, label, link, search result and export was checked from both sides: members can use it, viewers can read but not change it, people outside the project get "not found", and other labs see nothing.</td></tr>
         <tr><th scope="row">Large collection</th><td>With 50,000 strains and 6,000 other records on a two-core server, every page tested answered in 0.67 seconds or less, and the full lab export took under 6 seconds.</td></tr>
         <tr><th scope="row">Sequence search</th><td>A 22-base search allowing two mismatches looked through 4,000 plasmids and primers in 0.18 seconds.</td></tr>
@@ -335,12 +340,12 @@ footer p{margin:0 0 6px;max-width:60ch}
   <div class="wrap" style="max-width:860px">
     <div class="sec-head"><h2 id="h-faq">Questions</h2></div>
     <details><summary>Is it free?</summary><p>Yes. It is released under the MIT licence, so labs can use, change and share it at no charge. The code will be published on GitHub, with each release archived on Zenodo under a citable DOI.</p></details>
-    <details><summary>Can I try it now?</summary><p>Not yet. Watch the tour above to see the main screens. The code will be released on GitHub, and from then on it runs on a laptop in a few minutes, with a few example strains to start from if you ask for them. <span data-needs="contactEmail" hidden>Write to us if your group would like to be an early user.</span></p></details>
+    <details><summary>Can I try it now?</summary><p>Yes. <a href="demo/">Click through the demo</a>: a saved copy of a working installation with example records of every kind, aliquots in named storage positions, a box check, the sequence tools, and a project with its plan, its progress and its assignments. Every screen is there and nothing needs installing. It is a copy, so nothing in it can be changed or saved; to use it on your own stocks, <a href="https://github.com/Emmajoy5/BenchStock">install it</a> on your own computer, which takes a few minutes. <span data-needs="contactEmail" hidden>Write to us if your group would like to be an early user.</span></p></details>
     <details><summary>What does it run on?</summary><p>Python 3.10 or later on Windows, Mac or Linux, with a web browser on any device on the same network. A Docker setup and an installation guide for IT staff are included.</p></details>
     <details><summary>How is it different from the Microbial Digital Library?</summary><p>The <a href="https://emmajoy5.github.io/MDL/">Microbial Digital Library</a> is for a lab's working culture collection, especially in brewing and applied microbiology. BenchStock grew from it for research groups that keep many kinds of stock: it adds the other record types, projects with their own access, links between records, sequence tools and sequencing records. Its microbial strains keep the Library's plate and 3D tools.</p></details>
     <details><summary>Can several groups share one server?</summary><p>Yes. Each lab signs up with a one-time activation code from whoever runs the server and is walled off from every other lab. Within a lab, each project is open only to its members.</p></details>
     <details><summary>Is it suitable for regulated work?</summary><p>Every entry is dated and tied to the account that made it, and every change to who can see a project is logged. Electronic signatures and formal GLP or GMP validation are not part of this release, so check with your quality team before using it for regulated records.</p></details>
-    <details><summary>How do I cite it?</summary><p>A paper describing the tool is in preparation. Until it is published, please cite the software release; its DOI will appear here once version 5.2.0 is archived on Zenodo.</p></details>
+    <details><summary>How do I cite it?</summary><p>A paper describing the tool is in preparation. Until it is published, please cite the software release; its DOI will appear here once version 5.8.0 is archived on Zenodo.</p></details>
   </div>
 </section>
 </main>
