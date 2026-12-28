@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.env
+.secret_key
+microbe_catalog.db*
+uploads/*
+models/*
+test_fixtures/
+backups/
+.git/
