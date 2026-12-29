@@ -29,6 +29,11 @@
     "self-hosted"
   ],
   "related_identifiers": [
+        {
+      "identifier": "10.5281/zenodo.25734815",
+      "relation": "isVersionOf",
+      "resource_type": "software"
+    },
     {
       "identifier": "https://emmajoy5.github.io/BenchStock/",
       "relation": "isDocumentedBy",
