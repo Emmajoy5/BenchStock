@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Record types | BenchStock</title>
+<link rel="manifest" href="#" data-gone="/manifest.json">
+<link rel="icon" href="../static/icon-32.png">
+<link rel="apple-touch-icon" href="../static/icon-192.png">
+<meta name="theme-color" content="#ffffff">
+<style>
+  :root {
+    --bg:#ffffff; --card:#f6f8fb; --line:#dfe5ee; --text:#172033;
+    --muted:#5b6679; --accent:#0e7490; --accent-dim:#0e7490;
+    --good:#15803d; --warn:#b45309; --bad:#dc2626;
+  }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  body {
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.5;
+  }
+  a { color:var(--accent); text-decoration:none; }
+  a:hover { text-decoration:underline; }
+
+  nav { display:flex; align-items:center; gap:18px; padding:12px 24px; border-bottom:1px solid var(--line);
+        position:sticky; top:0; background:rgba(255,255,255,.92); backdrop-filter:blur(6px); z-index:10; flex-wrap:wrap; }
+  nav .brand { display:flex; align-items:center; gap:10px; font-weight:700; font-size:16px; color:var(--text); }
+  nav .brand img { height:30px; width:auto; display:block; }
+  nav .links { display:flex; gap:16px; margin-left:auto; flex-wrap:wrap; font-size:14px; }
+  nav .links a { color:var(--muted); }
+  nav .links a:hover { color:var(--text); }
+
+  main { max-width:1200px; margin:0 auto; padding:24px; }
+
+  .flash { background:#ecfdf3; border:1px solid var(--good); color:#14532d; border-radius:10px;
+           padding:10px 16px; margin:0 0 18px; font-size:14px; }
+
+  h1 { font-size:26px; margin:0 0 6px; }
+  h2 { font-size:19px; margin:28px 0 10px; }
+  .muted { color:var(--muted); }
+  .small { font-size:12.5px; }
+
+  .btn { display:inline-block; background:var(--accent-dim); color:#fff; border:none; border-radius:8px;
+         padding:9px 16px; font-size:14px; cursor:pointer; text-decoration:none; }
+  .btn:hover { background:#155e75; text-decoration:none; }
+  .btn.secondary { background:transparent; border:1px solid var(--line); color:var(--text); }
+  .btn.secondary:hover { border-color:var(--accent); }
+  .btn.danger { background:transparent; border:1px solid var(--bad); color:var(--bad); }
+  .btn.danger:hover { background:rgba(220,38,38,.08); }
+  .btn.small { padding:5px 11px; font-size:12.5px; }
+
+  input, select, textarea { background:#fff; color-scheme:light; border:1px solid #cbd3e0; color:var(--text);
+                  border-radius:8px; padding:9px 12px; font-size:14px; font-family:inherit; }
+  textarea { width:100%; resize:vertical; }
+  label { display:block; font-size:12.5px; color:var(--muted); margin:0 0 4px; }
+  .field { margin-bottom:14px; }
+  .mono, pre.seq { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+  pre.seq { white-space:pre-wrap; word-break:break-all; font-size:12px; background:var(--bg); border:1px solid var(--line);
+            border-radius:8px; padding:10px; max-height:220px; overflow:auto; margin:8px 0; }
+  .plasmid-map-wrap { max-width:640px; margin:10px auto; }
+  .plasmid-map-wrap svg { width:100%; height:auto; }
+  .type-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:12px; }
+  .type-card { display:flex; flex-direction:column; gap:4px; text-decoration:none; color:var(--text); }
+  .type-card:hover, .type-card:focus { border-color:var(--accent); }
+  .field-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px; }
+
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px 20px; margin-bottom:18px; }
+
+  table { width:100%; border-collapse:collapse; font-size:13.5px; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); }
+  th { color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.03em; }
+
+  .badge { font-size:11px; font-weight:600; border-radius:6px; padding:2px 8px; display:inline-block; }
+  table.changes { width:auto; margin-top:4px; }
+  table.changes th, table.changes td { border:0; padding:1px 10px 1px 0; vertical-align:top; overflow-wrap:anywhere; }
+  table.history td { overflow-wrap:anywhere; }
+  table.changes td.fname { font-weight:600; color:var(--muted); font-size:12px; }
+  table.changes .was { color:var(--muted); text-decoration:line-through; }
+  tr.voided td { text-decoration:line-through; }
+  tr.voided td:last-child { text-decoration:none; }
+  .b-good { background:rgba(21,128,61,.12); color:var(--good); }
+  .b-warn { background:rgba(245,158,11,.18); color:var(--warn); }
+  .b-bad  { background:rgba(220,38,38,.12); color:var(--bad); }
+  .b-muted{ background:#e9edf4; color:#5b6679; }
+  .table-scroll { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  .pager { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:10px 0; }
+  ul.history { list-style:none; margin:0; padding:0; }
+  ul.history li { padding:6px 0; border-bottom:1px solid var(--line); font-size:13.5px; }
+  ul.history li:last-child { border-bottom:0; }
+
+  .tag { display:inline-block; background:#e9edf4; color:#3f4a5e; border-radius:6px; padding:2px 9px; font-size:12px; margin:2px 4px 0 0; }
+
+  footer { max-width:1200px; margin:40px auto 30px; padding:0 24px; color:var(--muted); font-size:12px; }
+
+  /* Hero + tile grid (landing page) */
+  .hero { display:flex; align-items:center; gap:36px; padding:36px 0 30px; flex-wrap:wrap; }
+  .hero img.hero-logo { width:140px; height:auto; flex-shrink:0; }
+  .hero h1 { font-size:clamp(26px,4vw,38px); margin:0 0 10px; }
+  .hero p { color:var(--muted); font-size:15.5px; max-width:56ch; margin:0; }
+  .stat-row { display:flex; gap:28px; margin-top:22px; flex-wrap:wrap; }
+  .stat b { display:block; font-size:26px; color:var(--accent); }
+  .stat span { color:var(--muted); font-size:12.5px; }
+
+  .tile-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:16px; margin:22px 0; }
+  .tile { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px; display:block; color:var(--text); }
+  .tile:hover { border-color:var(--accent); text-decoration:none; }
+  .tile .tile-icon { font-size:26px; margin-bottom:10px; display:block; }
+  .tile h3 { margin:0 0 6px; font-size:15.5px; }
+  .tile p { margin:0; color:var(--muted); font-size:13px; }
+
+  select, input, textarea { max-width:100%; }
+  .field { min-width:0; }
+  /* On a phone the things people do standing at the bench sit in a bar at the
+     bottom of the screen, within reach of a thumb, instead of inside a nav that
+     has to be scrolled to. Scanning belongs here above all: it is what somebody
+     does with one hand while the other holds a box. */
+  .thumbbar { display:none; }
+  @media (max-width:640px) {
+    nav .links { width:100%; justify-content:flex-start; margin-left:0; }
+    .thumbbar { display:flex; position:fixed; left:0; right:0; bottom:0; z-index:40;
+                background:var(--card); border-top:1px solid var(--line);
+                padding-bottom:env(safe-area-inset-bottom, 0px); }
+    .thumbbar a { flex:1; display:flex; flex-direction:column; align-items:center; gap:3px;
+                  padding:9px 4px 7px; font-size:11px; color:var(--muted); text-align:center;
+                  min-width:0; }
+    .thumbbar a:hover, .thumbbar a:focus { text-decoration:none; }
+    .thumbbar a.on { color:var(--accent); }
+    .thumbbar svg { width:21px; height:21px; }
+    body { padding-bottom:62px; }     /* room for the bar */
+    /* Tables marked "stack" become one card per row on a phone, each cell
+       labelled from its data-label attribute. */
+    table.stack, table.stack tbody, table.stack tr, table.stack td { display:block; width:100%; }
+    table.stack tr:first-child:has(th), table.stack thead { display:none; }
+    table.stack tr { border-bottom:1px solid var(--line); padding:8px 12px; }
+    table.stack td { border:0; padding:3px 0; }
+    table.stack td[data-label]::before { content:attr(data-label) ": "; color:var(--muted); font-size:12px; }
+    table.stack td:empty { display:none; }
+    table.stack form { display:inline-flex !important; gap:6px; flex-wrap:wrap; margin:2px 0; }
+  }
+
+  /* Calendar date-picker (static/calendar-picker.js) -- every date field in
+     the app auto-enhances via input.date-input, instead of the browser's
+     own date popup (which can ignore the app theme on some platforms). */
+  .cal-field { position:relative; display:block; }
+  .cal-field input.date-input { width:100%; padding-right:32px; }
+  .cal-icon { position:absolute; right:9px; top:50%; transform:translateY(-50%);
+              pointer-events:none; font-size:13px; opacity:.75; }
+  .cal-popup { background:var(--card); border:1px solid var(--line); border-radius:10px;
+               padding:10px; box-shadow:0 10px 28px rgba(23,32,51,.18); z-index:1000;
+               width:236px; font-size:13px; }
+  .cal-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+  .cal-label { font-weight:600; font-size:13px; }
+  .cal-nav { background:transparent; border:1px solid var(--line); color:var(--text);
+             border-radius:6px; width:26px; height:26px; cursor:pointer; font-size:15px;
+             line-height:1; padding:0; }
+  .cal-nav:hover { border-color:var(--accent); color:var(--accent); }
+  .cal-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:2px; }
+  .cal-dow { text-align:center; color:var(--muted); font-size:10.5px; padding:4px 0; }
+  .cal-day { background:transparent; border:none; color:var(--text); border-radius:6px;
+             padding:6px 0; cursor:pointer; font-size:12.5px; }
+  .cal-day:hover { background:rgba(14,116,144,.12); }
+  .cal-today { box-shadow:inset 0 0 0 1px var(--accent); }
+  .cal-selected { background:var(--accent-dim); color:#fff; }
+  .cal-footer { display:flex; justify-content:space-between; margin-top:8px; padding-top:8px;
+                border-top:1px solid var(--line); }
+  .cal-link { background:transparent; border:none; color:var(--accent); cursor:pointer;
+              font-size:12px; padding:2px 4px; }
+  .cal-link:hover { text-decoration:underline; }
+</style>
+</head>
+<body><div style="background:#1f3a5f;color:#fff;padding:9px 16px;font-size:14px;text-align:center;">
+  A saved copy of a working installation, for looking around. Nothing here can be changed or saved.
+  <a href="https://github.com/Emmajoy5/BenchStock" style="color:#cfe3ff;">Get the software</a> to run your own.
+</div>
+
+<nav>
+  <a class="brand" href="../index.html">
+    <img src="../static/logo-sm.png" alt="BenchStock logo">
+    BenchStock
+  </a>
+  <div class="links">
+    
+    <a href="../catalog.html">Catalog</a>
+    <a href="../projects.html">Projects</a>
+    <a href="../species/new.html">Add record</a>
+    <a href="../storage.html">Storage</a>
+    <a href="../scan.html">Scan</a>
+    <a href="../sequence-search.html">Sequence search</a>
+    <a href="../sequences.html">Sequencing</a>
+    <a href="../upload.html">Upload photo</a>
+    
+    <a href="../connect.html">Phone</a>
+    
+    <span style="color:#9aa3ad;" title="Not in this saved copy">Export</span>
+    <a href="../admin.html">Admin</a>
+    
+    
+    <span class="muted small">Demo Lab &middot; <span style="color:#9aa3ad;" title="Not in this saved copy">demo</span> (admin)</span>
+    <span style="color:#9aa3ad;" title="Not in this saved copy">Log out</span>
+    
+  </div>
+</nav>
+
+
+<div class="thumbbar" role="navigation" aria-label="Quick actions">
+  <a href="../index.html" class="">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7"/><path d="M6 10v9h12v-9"/></svg>
+    Home</a>
+  <a href="../scan.html" class="">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16M4 12h16"/></svg>
+    Scan</a>
+  <a href="../catalog.html" class="">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+    Search</a>
+  <a href="../species/new.html" class="">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+    Add</a>
+  <a href="../storage.html" class="">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/></svg>
+    Storage</a>
+</div>
+
+<main>
+  
+    
+  
+  
+<p class="small muted" style="margin:0;"><a href="../admin.html">&larr; Admin</a></p>
+<h1>Record types</h1>
+<p class="muted">The kinds of stock people can add in this lab. Hide the ones your lab does not keep, so the Add record page stays short. Records of a hidden type still open and can be edited. Add your own type when nothing here fits, for example antibodies, enzymes or tissue blocks.</p>
+
+
+
+
+<h2>Organisms and cell lines</h2>
+<div class="card" style="padding:0;">
+<div class="table-scroll">
+<table class="stack">
+  <tr><th>Type</th><th>ID looks like</th><th>Fields</th><th>Records</th><th></th></tr>
+  
+  <tr id="type-microbial_strain">
+    <td><strong>Microbial strain</strong>
+      <div class="small muted">Bacteria, archaea, yeasts, filamentous fungi and other microbes.</div>
+      <div class="small muted">Revival</div></td>
+    <td data-label="ID" class="small mono">BS-GENSPE-001</td>
+    <td data-label="Fields" class="small">Group, Biosafety level, Genetic modification, Genotype
+      </td>
+    <td data-label="Records">7</td>
+    <td>
+      <form method="post" action="#" data-gone="/admin/record-types/microbial_strain/toggle" style="display:inline;">
+        <input type="hidden" name="csrf_token" value=""><button class="btn small secondary" type="submit">Hide</button></form>
+      
+    </td>
+  </tr>
+  
+  <tr id="type-plant_line">
+    <td><strong>Plant line</strong>
+      <div class="small muted">Seed stocks of accessions, cultivars, mutants and transgenic lines.</div>
+      <div class="small muted">Germination test every 365 days by default</div></td>
+    <td data-label="ID" class="small mono">BS-GENSPE-001</td>
+    <td data-label="Fields" class="small">Genotype, Generation, Seed lot, Harvest date, Germination at last test, Selection marker, Stock centre ID, Genetic modification, Growth conditions
+      </td>
+    <td data-label="Records">0</td>
+    <td>
+      <form method="post" action="#" data-gone="/admin/record-types/plant_line/toggle" style="display:inline;">
+        <input type="hidden" name="csrf_token" value=""><button class="btn small secondary" type="submit">Hide</button></form>
+      
+    </td>
+  </tr>
+  
+  <tr id="type-insect_stock">
+    <td><strong>Insect stock</strong>
+      <div class="small muted">Drosophila and other insect lines kept in culture.</div>
+      <div class="small muted">Transfer to fresh food every 14 days by default</div></td>
+    <td data-label="ID" class="small mono">BS-GENSPE-001</td>
+    <td data-label="Fields" class="small">Genotype, Stock centre ID, Rearing temperature, Food or medium, Stage kept, Genetic modification, Containment level
+      </td>
+    <td data-label="Records">0</td>
+    <td>
+      <form method="post" action="#" data-gone="/admin/record-types/insect_stock/toggle" style="display:inline;">
+        <input type="hidden" name="csrf_token" value=""><button class="btn small secondary" type="submit">Hide</button></form>
+      
+    </td>
+  </tr>
+  
+  <tr id="type-cell_line">
+    <td><strong>Cell line</strong>
+      <div class="small muted">Animal, human, insect and plant cell lines.</div>
+      <div class="small muted">Mycoplasma test every 90 days by default</div></td>
+    <td data-label="ID" class="small mono">BS-CEL-0001</td>
+    <td data-label="Fields" class="small">Species, Tissue or cell type, Disease, Sex of donor, Growth, Culture medium, Passage number, Split ratio, Mycoplasma, Mycoplasma tested on, Authentication, Collection ID, Biosafety level, Genetic modification
+      </td>
+    <td data-label="Records">0</td>
+    <td>
+      <form method="post" action="#" data-gone="/admin/record-types/cell_line/toggle" style="display:inline;">
+        <input type="hidden" name="csrf_token" value=""><button class="btn small secondary" type="submit">Hide</button></form>
+      
+    </td>
+  </tr>
+  
+</table>
+</div>
+</div>
+
+
+
+
+<h2>Molecular biology</h2>
+<div class="card" style="padding:0;">
+<div class="table-scroll">
+<table class="stack">
+  <tr><th>Type</th><th>ID looks like</th><th>Fields</th><th>Records</th><th></th></tr>
+  
+  <tr id="type-plasmid">
+    <td><strong>Plasmid</strong>
+      <div class="small muted">Plasmids and vectors, with their sequence and map.</div>
+      </td>
+    <td data-label="ID" class="small mono">BS-PLS-0001</td>
+    <td data-label="Fields" class="small">Backbone, Insert, Use, Selection, Kept in, Copy number, Promoter, Tags or fusions, Sequence, Sequence verified, Addgene ID, Reference or source
+      </td>
+    <td data-label="Records">0</td>
+    <td>
+      <form method="post" action="#" data-gone="/admin/record-types/plasmid/toggle" style="display:inline;">
+        <input type="hidden" name="csrf_token" value=""><button class="btn small secondary" type="submit">Hide</button></form>
+      
+    </td>
+  </tr>
+  
+  <tr id="type-oligo">
+    <td><strong>Oligo or primer</strong>
+      <div class="small muted">Primers, probes, guide RNAs and other oligonucleotides.</div>
+      </td>
+    <td data-label="ID" class="small mono">BS-OLI-0001</td>
+    <td data-label="Fields" class="small">Sequence (5&#39;→3&#39;), Purpose, Target, Direction, Paired with, 5&#39; modification, 3&#39; modification, Purification, Synthesis scale, Stock concentration, Supplier and order number
+      </td>
+    <td data-label="Records">2</td>
+    <td>
+      <form method="post" action="#" data-gone="/admin/record-types/oligo/toggle" style="display:inline;">
+        <input type="hidden" name="csrf_token" value=""><button class="btn small secondary" type="submit">Hide</button></form>
+      
+    </td>
+  </tr>
+  
+  <tr id="type-nucleic_acid">
+    <td><strong>DNA or RNA extract</strong>
+      <div class="small muted">Genomic DNA, RNA, cDNA, PCR products and other nucleic acid preparations.</div>
+      </td>
+    <td data-label="ID" class="small mono">BS-EXT-0001</td>
+    <td data-label="Fields" class="small">Kind, Concentration, A260/280, A260/230, Volume, Extraction method, Kit name, Kit supplier, Catalogue number, Kit lot number, Extracted on, Extracted by
+      </td>
+    <td data-label="Records">1</td>
+    <td>
+      <form method="post" action="#" data-gone="/admin/record-types/nucleic_acid/toggle" style="display:inline;">
+        <input type="hidden" name="csrf_token" value=""><button class="btn small secondary" type="submit">Hide</button></form>
+      
+    </td>
+  </tr>
+  
+</table>
+</div>
+</div>
+
+
+
+
+<h2>Biological and environmental samples</h2>
+<div class="card" style="padding:0;">
+<div class="table-scroll">
+<table class="stack">
+  <tr><th>Type</th><th>ID looks like</th><th>Fields</th><th>Records</th><th></th></tr>
+  
+  <tr id="type-biological_sample">
+    <td><strong>Biological sample</strong>
+      <div class="small muted">Tissues, plant material, insect specimens, blood and other material from organisms.</div>
+      </td>
+    <td data-label="ID" class="small mono">BS-BIO-0001</td>
+    <td data-label="Fields" class="small">Sample type, Organism, Tissue or part, Developmental stage, Collection date, Collected by, Where collected, Preservation, Quantity, Ethics or permit reference
+      </td>
+    <td data-label="Records">0</td>
+    <td>
+      <form method="post" action="#" data-gone="/admin/record-types/biological_sample/toggle" style="display:inline;">
+        <input type="hidden" name="csrf_token" value=""><button class="btn small secondary" type="submit">Hide</button></form>
+      
+    </td>
+  </tr>
+  
+  <tr id="type-environmental_sample">
+    <td><strong>Environmental sample</strong>
+      <div class="small muted">Soil, water, sediment, air and other environmental samples, with MIxS fields for NCBI.</div>
+      </td>
+    <td data-label="ID" class="small mono">BS-ENV-0001</td>
+    <td data-label="Fields" class="small">MIxS package, Collection date (MIxS), Geographic location (MIxS), Latitude and longitude (MIxS), Broad-scale environment (MIxS), Local environment (MIxS), Environmental medium (MIxS), Depth, Elevation, Altitude, Host, Temperature, pH, Salinity, Collection device or method, Processing, Amount collected, Collected by
+      </td>
+    <td data-label="Records">1</td>
+    <td>
+      <form method="post" action="#" data-gone="/admin/record-types/environmental_sample/toggle" style="display:inline;">
+        <input type="hidden" name="csrf_token" value=""><button class="btn small secondary" type="submit">Hide</button></form>
+      
+    </td>
+  </tr>
+  
+</table>
+</div>
+</div>
+
+
+
+
+
+
+<h2 id="new">Add a record type</h2>
+<form method="post" action="record-types.html" class="card">
+  <input type="hidden" name="csrf_token" value="">
+  <div class="field-row">
+    <div class="field"><label for="f-label">Name *</label><input id="f-label" type="text" name="label" required maxlength="60" value="" placeholder="e.g. Antibody"></div>
+    <div class="field"><label for="f-code">ID code *</label><input id="f-code" type="text" name="code" required maxlength="5" value="" placeholder="e.g. ANT">
+      <p class="muted small" style="margin:4px 0 0;">2 to 5 letters. Records get IDs like BS-ANT-0001.</p></div>
+    <div class="field"><label for="f-category">Group</label>
+      <select id="f-category" name="category"><option value="organisms" >Organisms and cell lines</option><option value="molecular" >Molecular biology</option><option value="samples" >Biological and environmental samples</option><option value="other" selected>Other</option></select></div>
+    <div class="field"><label for="f-naming">Named by</label>
+      <select id="f-naming" name="naming">
+        <option value="name" selected>A name</option>
+        <option value="organism" >Genus and species</option>
+      </select></div>
+  </div>
+  <div class="field"><label for="f-description">Description</label><input id="f-description" type="text" name="description" maxlength="300" value="" style="width:100%;"></div>
+  <div class="field-row">
+    <div class="field"><label for="f-schedule-label">Regular check (optional)</label><input id="f-schedule-label" type="text" name="schedule_label" maxlength="40" value="" placeholder="e.g. Titre check"></div>
+    <div class="field"><label for="f-schedule-days">Every (days)</label><input id="f-schedule-days" type="number" min="1" name="schedule_days" value=""></div>
+  </div>
+  <div class="field"><label for="f-fields">Fields, one per line</label>
+    <textarea id="f-fields" name="fields" rows="6" class="mono" placeholder="Host species | choice | required | Mouse; Rabbit; Goat; Rat
+Clone
+Target
+Dilution for western blot
+Received on | date"></textarea>
+    <p class="muted small" style="margin:4px 0 0;">Write the field name, then optionally its kind, "required", and for a choice the options separated by semicolons, with | between the parts.
+      Kinds: <span class="mono">text</span> (short text), <span class="mono">longtext</span> (long text), <span class="mono">number</span> (number), <span class="mono">integer</span> (whole number), <span class="mono">date</span> (date), <span class="mono">select</span> (choice from a list), <span class="mono">sequence</span> (dna sequence).
+      Name, storage, project, notes, source and links are on every record already.</p>
+  </div>
+  <button class="btn" type="submit">Add record type</button>
+</form>
+
+</main>
+<footer>BenchStock. Your data is stored on the computer or server that runs this installation, not with the software's authors.
+  &middot; <a href="../about.html">About</a> &middot; <span style="color:#9aa3ad;" title="Not in this saved copy">Contact</span> &middot; <a href="../feedback.html">Feedback</a></footer>
+<!-- Shared typeahead suggestions for any media/conditions field (plate
+     uploads, per-plate edits) -- plain <datalist>s so these stay suggestions,
+     never a restriction: any free text can still be typed. -->
+<datalist id="media-suggestions">
+  <option value="YPD agar"><option value="WLN agar"><option value="MRS agar">
+  <option value="Lin's agar"><option value="Wallerstein agar"><option value="Malt extract agar">
+  <option value="Hsu's agar"><option value="SMM agar"><option value="Nutrient agar">
+</datalist>
+<datalist id="atmosphere-suggestions">
+  <option value="aerobic"><option value="anaerobic"><option value="microaerophilic">
+  <option value="5% CO2"><option value="anaerobic jar">
+</datalist>
+<script src="../static/calendar-picker.js" defer></script>
+<script src="../static/app.js" defer></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  document.querySelectorAll('form').forEach(function (f) {
+    f.addEventListener('submit', function (e) { e.preventDefault(); });
+    f.querySelectorAll('input,select,textarea,button').forEach(function (el) {
+      el.disabled = true; el.title = 'This copy is for looking around; nothing can be saved.';
+    });
+  });
+});
+</script></body>
+</html>
