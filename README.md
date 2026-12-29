@@ -1,5 +1,7 @@
 # BenchStock: a self-hosted lab web app for research groups
 
+[![DOI](https://zenodo.org/badge/github/1450764503.svg)](https://doi.org/10.5281/zenodo.25734815)
+
 **Project page and 53 second tour:** https://emmajoy5.github.io/BenchStock/
 
 BenchStock is for research groups and departments: several labs can share one
@@ -912,9 +914,14 @@ licence notice stays with it. It comes with no warranty.
 
 If you use BenchStock in your work, please cite it as:
 
-> Fajoyegbe, E. BenchStock: an open, self-hosted stock, sample and project
-> manager for research laboratories. Version 5.8.0. 2026.
-> https://github.com/Emmajoy5/BenchStock
+> Fajoyegbe, E. (2026). BenchStock: an open, self-hosted stock, sample and
+> project manager for research laboratories (Version 5.8.0) [Computer
+> software]. Zenodo. https://doi.org/10.5281/zenodo.25734816
+
+Each release is archived on Zenodo with its own DOI. The line above cites
+version 5.8.0. To cite the software in general, whichever version a reader
+ends up with, use the concept DOI, which always resolves to the newest
+release: https://doi.org/10.5281/zenodo.25734815
 
 ## Feedback and contributions
 
