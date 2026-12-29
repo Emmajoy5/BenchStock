@@ -230,6 +230,7 @@ _dl = ana.get(f"/sequences/{Q['seq_id']}/files/{_row['file_id']}/download")
 check("...and it comes back byte for byte", _dl.data == _fa)
 check("...as a download, not something the browser runs",
       "attachment" in _dl.headers.get("Content-Disposition", ""))
+_dl.close()  # Windows cannot delete a file that is still open
 check("the file checker leaves uploaded files alone",
       not any(x["path"].startswith("uploaded:") for x in vsf.check(root=fdir, db_path=core.DB_PATH)))
 r = ana.post(f"/sequences/{Q['seq_id']}/files/upload",
